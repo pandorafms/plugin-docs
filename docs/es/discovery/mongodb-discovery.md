@@ -1,6 +1,6 @@
 # MongoDB Discovery
 
-*Última actualización del artículo: 2026-09-08.*
+*Última actualización del artículo: 2026-12-01.*
 
 ## Qué monitoriza
 
@@ -14,7 +14,7 @@ Una tarea de Discovery crea un agente por objetivo. Cuando **Scan databases** es
 
 | Ámbito | Estado | Evidencia |
 | --- | --- | --- |
-| Versión del plugin `1.6` (`pandorafms.mongodb`) | Objetivo documentado | La versión que describe esta página, identificada en la definición del paquete. Consulte [Identidad del plugin](#identidad-del-plugin). |
+| Versión del plugin `1.7` (`pandorafms.mongodb`) | Objetivo documentado | La versión que describe esta página, identificada en la definición del paquete. Consulte [Identidad del plugin](#identidad-del-plugin). |
 | Un despliegue de MongoDB alcanzable | `Requerido` | El plugin establece conexiones remotas con cada objetivo mediante su URI de conexión. Prerrequisito, no una declaración de compatibilidad. |
 | Un usuario de MongoDB con el rol `read` o `dbAdmin` sobre las bases de datos monitorizadas | `Requerido` | Necesario para los comandos de nivel de base de datos. Prerrequisito, no una declaración de compatibilidad. Consulte [Preparar el acceso a MongoDB](#preparar-el-acceso-a-mongodb). |
 | Un usuario de MongoDB con el rol `clusterMonitor` o `clusterAdmin` | `Requerido` | Necesario para las estadísticas del servidor. Prerrequisito, no una declaración de compatibilidad. |
@@ -83,9 +83,11 @@ Fuerce la tarea desde **Management → Discovery → Task list** y compruebe el 
 
 2. **Los agentes.** Aparece un agente por objetivo alcanzable, con el nombre de la lista **Target agents** o la cadena del objetivo. Con **Create agent per database**, aparece un agente por base de datos descubierta.
 
-3. **Los módulos del motor.** Un objetivo alcanzable lleva sus módulos de conexión, tiempo de actividad, consultas, conexiones, latencia y red según los conmutadores habilitados.
+3. **La dirección del agente.** Abra el agente y compruebe **IP address**: es el primer host de su URI de conexión. Las credenciales, el puerto y el resto de hosts del conjunto de réplicas no forman parte de la dirección. Con **Create agent per database**, cada agente de base de datos hereda la dirección de su objetivo.
 
-4. **Los módulos de base de datos.** Con **Scan databases** habilitado, cada base de datos lleva sus módulos de colecciones, índices, tamaño, estado y consultas personalizadas.
+4. **Los módulos del motor.** Un objetivo alcanzable lleva sus módulos de conexión, tiempo de actividad, consultas, conexiones, latencia y red según los conmutadores habilitados.
+
+5. **Los módulos de base de datos.** Con **Scan databases** habilitado, cada base de datos lleva sus módulos de colecciones, índices, tamaño, estado y consultas personalizadas.
 
 Los objetivos a los que no se puede llegar se cuentan en **Targets down** y no generan agentes.
 
@@ -97,7 +99,9 @@ Los objetivos a los que no se puede llegar se cuentan en **Targets down** y no g
 
 El plugin crea un agente por objetivo por defecto. El nombre del agente es el valor de la lista **Target agents** que coincide con la posición del objetivo, o la cadena del objetivo cuando no se indica ninguno. Cada agente generado informa de `MONGODB` como sistema operativo, su `os_version` es la versión de MongoDB devuelta por la información del servidor (o `Discovery` cuando no se puede leer), y pertenece al grupo de la tarea (por ID) con el intervalo de la tarea. Con **Agent autodisable mode** habilitado los agentes se crean en el modo `2` de Pandora FMS. Los agentes generados se devuelven en la salida JSON del plugin.
 
-Con **Create agent per database**, el plugin crea además un agente por base de datos, llamado `<Custom database agent prefix><agente objetivo> <nombre de base de datos>`, y los cuenta en **Total agents**.
+La **dirección IP** del agente es el primer host de la URI de conexión: el esquema, las credenciales, el puerto y el resto de miembros de una lista de réplicas separada por comas no forman parte de ella. Para `mongodb://monitor.user:password@mongo-prod-01.internal.company.com:27017,replica-02.internal.company.com:27017/my_db`, la dirección es `mongo-prod-01.internal.company.com`.
+
+Con **Create agent per database**, el plugin crea además un agente por base de datos, llamado `<Custom database agent prefix><agente objetivo> <nombre de base de datos>`, y los cuenta en **Total agents**. Estos agentes de base de datos heredan la dirección IP de su objetivo.
 
 Las bases de datos a monitorizar se recogen del despliegue cuando **Scan databases** está habilitado. Cuando un objetivo lista bases de datos tras `|` en su URI, solo se monitorizan esas; añadir `!` a la URI excluye las listadas y monitoriza el resto. Las métricas del motor siempre van al agente objetivo, y las métricas por base de datos van a los agentes de base de datos cuando **Create agent per database** está habilitado, o al agente objetivo en caso contrario.
 
@@ -134,6 +138,7 @@ La lista de objetivos contiene las URI de conexión, que pueden embeker un nombr
 | No se crean agentes de base de datos | Habilite **Create agent per database**. Sin ello, los módulos de base de datos se colocan en el agente objetivo. |
 | Faltan módulos de consultas personalizadas | La consulta debe estar entre `check_begin` y `check_end`, usar un comando de lectura permitido y ejecutarse con **Scan databases** habilitado. Compruebe la expresión crontab si la consulta está programada. |
 | Faltan módulos esperados | Revise los conmutadores del paso **Detailed**: un grupo deshabilitado no produce módulos. |
+| La **dirección IP** del agente no es el host esperado | La dirección es el primer host de la URI. Compruebe el orden de los hosts en la cadena de conexión y que la URI incluya un host válido antes del primer `:` y de la primera coma. |
 
 ## Referencia
 
@@ -214,6 +219,23 @@ Para monitorizar todas las bases de datos excepto un conjunto, añada `!` antes 
 ```text
 mongodb://172.17.0.2:27017!|my_db;test
 ```
+
+### Dirección del agente
+
+La **dirección IP** de un agente generado se toma del primer host de su URI de conexión:
+
+- Se ignoran el esquema (`mongodb://` o `mongodb+srv://`) y las credenciales anteriores a la `@`.
+- Si el host incluye un puerto, la dirección termina en el `:` que lo precede.
+- En una lista de réplicas separada por comas solo se usa el primer host; el resto de miembros se ignoran.
+- Un literal IPv6 se guarda sin los corchetes que lo rodean.
+
+Por ejemplo, la siguiente URI crea un agente cuya **dirección IP** es `prodmongoapp01`:
+
+```text
+mongodb://monitor.user:password@prodmongoapp01:27017,prodmongoapp02:27017,prodmongoapp03:27017/my_db
+```
+
+Una URI sin credenciales funciona igual: `mongodb://prodmongoapp01:27017` produce la dirección `prodmongoapp01`.
 
 ### Agentes objetivo
 
@@ -328,6 +350,6 @@ Se crean cuando el conmutador correspondiente está habilitado:
 | Campo | Valor |
 | --- | --- |
 | App short name | `pandorafms.mongodb` |
-| Versión del plugin | `1.6` |
+| Versión del plugin | `1.7` |
 | Tipo | Aplicación de Discovery (`.disco`) |
 | Sección | Discovery → Applications |
