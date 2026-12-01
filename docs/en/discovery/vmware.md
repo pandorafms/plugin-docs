@@ -1,10 +1,12 @@
 # VMware Discovery
 
-*Article last updated: 2026-11-17.*
+*Article last updated: 2026-12-01.*
 
 ## What it monitors
 
 The VMware Discovery plugin connects to a VMware vCenter Server through the vSphere API and discovers the resources of one datacenter. It generates one Pandora FMS agent per discovered resource and fills it with availability, capacity, configuration and performance modules read from vCenter.
+
+VMware organises resources in a hierarchy: a vCenter Server centralises one or more datacenters and, inside each datacenter, the ESXi hosts live alongside their virtual machines, datastores and virtual networks. The plugin walks that hierarchy from the datacenter named in the task and turns every element into an agent. Monitoring reflects what vCenter exposes; for metrics inside the guest operating system, such as processes, services or disk usage within the virtual machine, you need a Pandora FMS agent or remote monitoring in the virtual machine itself.
 
 The plugin generates agents for:
 
@@ -62,7 +64,7 @@ The generic step asks for the task **name**, the **agent group** and **server** 
 Connection details and the Tentacle destination:
 
 - **V-Center IP** is the address or hostname of the vCenter server.
-- **Datacenter name** must match exactly the datacenter name that appears in the VMware manager.
+- **Datacenter name** must match exactly the datacenter name that appears in the VMware manager. One task monitors one datacenter; if you need to monitor several, create one task per datacenter with its own **Datacenter name**.
 - **Datacenter user** and **Password** are the vCenter credentials.
 - **Encrypt passwords** encrypts the password before it is stored in the task configuration.
 - **Tentacle IP**, **Tentacle port** and **Tentacle extra options** set how the generated data is sent. Leave the defaults unless your environment needs another Tentacle target.
@@ -138,7 +140,7 @@ Each agent receives the modules of its entity type. The module values are read f
 | --- | --- |
 | Datacenter | vCenter availability: `Ping` and `Check 443 port` |
 | Datastore | Capacity, free space, overallocation and path status of the datastore |
-| ESXi host | Host state, configuration and hardware modules, plus CPU, memory, disk and network performance modules |
+| ESXi host | Host state, configuration and hardware modules, CPU, memory, disk and network performance modules, and the datastore modules when applicable |
 | Virtual machine | Power and tools state, configuration, resource allocation, disks, snapshots and performance modules |
 | Resource pool | CPU and memory consumption, granted, shared, swapped, balloon and overhead memory |
 | vSwitch | Per port group: received/transmitted octets, operational status, overall status and connected VM count |
@@ -150,7 +152,38 @@ The plugin distinguishes two ways in which a module reaches an agent:
 - **Non-explicit monitoring** is the default module set the plugin creates automatically for each entity type. These are the modules whose default state is **on** in [Generated modules](#generated-modules); you never declare them.
 - **Explicit monitoring** is a module you declare yourself inside an entity block, either with `enabled` or with any `option=value` configuration.
 
-With **Disable non-explicit monitoring** off (the default), the plugin creates the automatic default set plus every module you declare explicitly. With it on, the automatic default set is not created and only the modules you declare explicitly are created. The option never deletes modules that already exist on an agent, so enabling it stops the default set from being generated on the next run but does not remove what is already there.
+With **Disable non-explicit monitoring** off (the default), the plugin creates the automatic default set plus every module you declare explicitly. With it on, the automatic default set is not created and only the modules you declare explicitly are created. The option never deletes modules that already exist on an agent, so enabling it stops the default set from being generated on the next run but does not remove what is already there. To remove a module that already exists, delete it from the agent in the console.
+
+When **Disable non-explicit monitoring** is on, `enabled` is useful to keep a module from the default set with its factory name and description without repeating all its options.
+
+### Interpreting the main modules
+
+Performance modules are read from vCenter counters on every run. Before setting thresholds, it helps to know what each value represents:
+
+| Module | Entity | Interpretation |
+| --- | --- | --- |
+| `CAPACITY` (`capacity`) | Datastore | Total datastore capacity in bytes. |
+| `Free Space` (`freeSpace`) | Datastore | Percentage of free space in the datastore. |
+| `Disk Overallocation` (`overallocation`) | Datastore | Datastore disk overallocation percentage. |
+| `ESX-DS Paths Status` (`dsPathStatus`) | Datastore | `1` when the datastore is accessible to every configured ESXi host, `0` otherwise. |
+| `Host Alive` (`hostAlive`) | ESXi, VM | `1` when the entity is powered on (`poweredOn`), `0` otherwise. On a host it means the host is powered on; on a virtual machine, that it is running. |
+| `CPU Usage` (`cpuUsagePercent`) | ESXi, VM | CPU percentage calculated from the vCenter performance counter. This is the recommended module for CPU thresholds. |
+| `Overall CPU Usage` (`overallCpuUsage`) | ESXi, VM | Absolute CPU consumption in MHz, not a percentage. |
+| `Memory Usage` (`memoryUsagePercent`) | ESXi, VM | Memory percentage calculated from the vCenter performance counter. |
+| `Overall Memory Usage` (`overallMemoryUsage`) | ESXi | Physical memory used by the host in KB. |
+| `Memory Size` (`memorySize`) | ESXi | Total physical memory of the host in bytes. |
+| `Disk Read` / `Disk Write` (`diskRead`, `diskWrite`) | ESXi, VM | Disk read and write rate in KBps. |
+| `Disk Read Latency` / `Disk Write Latency` (`kernelReadLatency`, `kernelWriteLatency`, `totalReadLatency`, `totalWriteLatency`) | ESXi, VM | Disk latency in milliseconds. High values indicate storage contention. |
+| `Disk Rate` (`diskRate`) | ESXi, VM | Aggregated I/O across all disk devices in KBps. |
+| `Data received` / `Data transmitted` (`netReceived`, `netTransmitted`) | ESXi, VM | Aggregated traffic across all network interfaces in KBps. |
+| `Net Usage` (`netUsage`) | ESXi, VM | Sum of received and transmitted traffic in KBps. |
+| `Path Status` (`pathStatus`) | ESXi | One module per storage path: `1` when the path is `active`, `0` otherwise. |
+| `HA Status` (`haStatus`) | ESXi, VM | On a host, `1` when it is master or connected to the HA master; on a virtual machine, `1` when it is protected by HA. |
+| `SSL Thumbprint` (`sslThumbprint`) | ESXi | Fingerprint of the host certificate. Use it to verify the ESXi identity. |
+| `Sensor <type> <name>.metric` (`systemHealthInfoMetrics`) | ESXi | Numeric reading from a hardware sensor, with the unit reported by vCenter. |
+| `vDiskUsed <path>` (`diskUsed`) | VM | Usage percentage of each disk in the guest operating system. |
+| `ProvisioningUsed` (`provisioningUsed`) | VM | Percentage of provisioned storage still uncommitted (thin provisioning). |
+| `CPU Ready` (`cpuReady`) | VM | Percentage of CPU time in the *ready* state without running on a physical CPU. |
 
 ## Operate
 
@@ -184,8 +217,12 @@ The password supplied in the task is encrypted with a symmetric algorithm before
 | The task reports an error connecting to vCenter | Confirm **V-Center IP** and that the vCenter server is reachable over the network from the Discovery server. |
 | The task reports that the datacenter was not found | The message lists the available datacenters. Correct **Datacenter name** so it matches the vCenter name exactly. |
 | No agents are generated at all | Confirm the credentials, that the target datacenter has the entities you expect, and that the relevant **Scan** options are enabled. |
+| Modules I did not declare are created | This is the non-explicit default set. Enable **Disable non-explicit monitoring** or disable the modules one by one. See [Explicit and non-explicit monitoring](#explicit-and-non-explicit-monitoring). |
 | Expected entities are missing | Review **Monitor exclusive agents** and its tree: when it is enabled, the scanning options are ignored and only the selected entities are monitored. Also confirm the re-scan interval has elapsed. |
 | Module settings in **Extra settings** are not applied | Confirm the block heading is one of `Datacenter`/`DC`, `Datastore`/`DS`, `ESX`/`ESXi`, `VM`/`VMs` or `RP` (headings are case-insensitive) and that the module identifier exists in [Generated modules](#generated-modules). |
+| A module declared with options does not appear | Check the option names: if none of the options on the line is valid, the plugin disables the module instead of creating it. |
+| Changes to `capacity` or `freeSpace` inside the `ESX` block have no effect | Those modules belong to the datastore agent and are configured in the `Datastore` block. The `ESX` block only overrides them when the plugin also adds them to the host agent. |
+| **Disable non-explicit monitoring** is on but modules still appear | The token must be in the `Configuration` block with value `1`. Modules that already existed on the agent are not deleted: remove them from the console. |
 | Event mode reports that the datacenter agent does not exist | Enable **Scan datacenters** so the datacenter agent is generated, and confirm the console API is reachable with valid credentials. |
 | Event mode reports that event correlation is only available in vCenter | Events cannot be read from a connection that does not expose the vCenter event manager. |
 | Tentacle transfer fails | Confirm the Discovery server can reach **Tentacle IP** on **Tentacle port**, and enable **Retry send**. |
@@ -315,6 +352,57 @@ Module generation is configured per entity type inside the `Datacenter` (`DC`), 
 
 The available module identifiers and their default state per entity are listed in [Generated modules](#generated-modules).
 
+##### Example: create only the modules I declare
+
+This configuration file disables the default set and creates only datacenter and host availability plus CPU and memory thresholds:
+
+```text
+Configuration
+server 192.0.2.10
+datacenter DC-Production
+user monitor
+pass secret
+disable_non_explicit_monitoring 1
+
+Datacenter
+ping enabled
+check443 enabled
+
+ESX
+hostAlive enabled
+cpuUsagePercent max_warn=80;max_crit=90
+memoryUsagePercent max_warn=85;max_crit=95
+```
+
+With `disable_non_explicit_monitoring 1`, no module is created unless it appears in an entity block. `hostAlive enabled` keeps the module with its factory name and description; `cpuUsagePercent` and `memoryUsagePercent` are created with the given thresholds.
+
+##### Example: disable a module from the default set
+
+With **Disable non-explicit monitoring** off, the default set is created and you only need to turn off what you do not want:
+
+```text
+ESX
+diskRead disabled
+netPkgRx disabled
+
+VM
+snapshotCounter disabled
+```
+
+Default modules that do not appear in the block are still created.
+
+##### Example: datastore modules on the ESXi agent
+
+When the ESXi host agent includes datastore modules, you can adjust them without changing the datastore agent:
+
+```text
+ESX
+capacity disabled
+freeSpace name=Free space (ESXi);max_warn=80;max_crit=90
+```
+
+The host agent stops generating `capacity` and its `freeSpace` uses the given name and thresholds. The datastore agent still generates both modules with the `Datastore` block configuration.
+
 #### Rename, Reject and Header blocks
 
 - **Rename** rewrites entity names before they become agent names. Each line is `<current name> TO <new name>`.
@@ -356,49 +444,52 @@ In the module names, `<id>` is the datastore managed object ID by default, or th
 
 #### ESXi hosts
 
-These modules are generated by default for a connected, powered-on ESXi host. They belong to the non-explicit default set, so **Disable non-explicit monitoring** stops them from being generated unless you declare them explicitly:
-
-| Module name | Type | Unit |
-| --- | --- | --- |
-| `Overall CPU Usage` | generic_data | MHz |
-| `Host Alive` | generic_proc | — |
-| `Connection State` | generic_data_string | — |
-| `Uptime` | generic_data | — |
-| `Overall Memory Usage` | generic_data | KB |
-| `Boot Time` | generic_data_string | — |
-| `SSL Thumbprint` | generic_data_string | — |
-| `Power State` | generic_data_string | — |
-| `Memory Size` | generic_data | B |
-
-These modules are configurable with a module key:
+The ESXi host agent gathers the host modules and, when applicable, the datastore modules described below. The table below uses the key written in the `ESX` block; **Default** is the state of the module when **Disable non-explicit monitoring** is off:
 
 | Module key | Module name | Type | Unit | Default |
 | --- | --- | --- | --- | --- |
+| `hostAlive` | `Host Alive` | generic_proc | — | on |
+| `connectionState` | `Connection State` | generic_data_string | — | on |
+| `powerState` | `Power State` | generic_data_string | — | on |
+| `uptime` | `Uptime` | generic_data | s | on |
+| `bootTime` | `Boot Time` | generic_data_string | — | on |
+| `sslThumbprint` | `SSL Thumbprint` | generic_data_string | — | on |
+| `memorySize` | `Memory Size` | generic_data | B | on |
+| `overallCpuUsage` | `Overall CPU Usage` | generic_data | MHz | on |
+| `overallMemoryUsage` | `Overall Memory Usage` | generic_data | KB | on |
 | `cpuUsagePercent` | `CPU Usage` | generic_data | % | on |
 | `memoryUsagePercent` | `Memory Usage` | generic_data | % | on |
+| `cpuInfo` | `CPU Info [<i>]` | generic_data_string | — | off |
+| `haStatus` | `HA Status` | generic_proc | — | on |
+| `pathStatus` | `<path name>` | generic_proc | — | on |
+| `diskRead` | `Disk Read` | generic_data | KBps | off |
+| `diskWrite` | `KBps disk write` | generic_data | KBps | off |
+| `diskRate` | `Disk Rate` | generic_data | KBps | on |
+| `kernelReadLatency` | `Disk Read Latency` | generic_data | ms | on |
+| `kernelWriteLatency` | `Disk Write Latency` | generic_data | ms | on |
+| `deviceReadLatency` | `Device Read Latency` | generic_data | ms | off |
+| `deviceWriteLatency` | `Device Write Latency` | generic_data | ms | off |
+| `maxDiskLatency` | `Max Disk Latency` | generic_data | ms | off |
+| `disksState` | `Disk State <device>` | generic_proc | — | off |
 | `netReceived` | `Data received` | generic_data | KBps | on |
 | `netTransmitted` | `Data transmitted` | generic_data | KBps | on |
 | `netUsage` | `Net Usage` | generic_data | KBps | on |
-| `kernelReadLatency` | `Disk Read Latency` | generic_data | ms | on |
-| `kernelWriteLatency` | `Disk Write Latency` | generic_data | ms | on |
-| `diskRate` | `Disk Rate` | generic_data | KBps | on |
-| `haStatus` | `HA Status` | generic_proc | — | on |
-| `pathStatus` | `<path name>` | generic_proc | — | on |
-| `systemHealthInfoMetrics` | `Sensor <type> <name>.metric` | generic_data | — | on |
-| `cpuInfo` | `CPU Info [<i>]` | generic_data_string | — | off |
-| `pciDevice` | `Physical Disk <device>` | generic_proc | — | off |
+| `netPkgRx` | `Packages Received` | generic_data | Packets | off |
+| `netPkgTx` | `Packages Transmitted` | generic_data | Packets | off |
 | `hbaDevice` | `HBA <device>` | generic_proc | — | off |
+| `pciDevice` | `Physical Disk <device>` | generic_proc | — | off |
 | `pnicInfo` | `PNIC Info <device>` | generic_data_string | — | off |
 | `vnicInfo` | `VNIC Info [<i>]` | generic_data_string | — | off |
 | `systemHealthInfo` | `Sensor <type> <name>` | generic_data | — | off |
-| `disksState` | `Disk State <device>` | generic_proc | — | off |
-| `diskRead` | `Disk Read` | generic_data | KBps | off |
-| `diskWrite` | `KBps disk write` | generic_data | KBps | off |
-| `deviceReadLatency` | `Device Read Latency` | generic_data | ms | off |
-| `deviceWriteLatency` | `Device Write Latency` | generic_data | ms | off |
-| `netPkgRx` | `Packages Received` | generic_data | Packets | off |
-| `netPkgTx` | `Packages Transmitted` | generic_data | Packets | off |
-| `maxDiskLatency` | `Max Disk Latency` | generic_data | ms | off |
+| `systemHealthInfoMetrics` | `Sensor <type> <name>.metric` | generic_data | — | on |
+
+Most performance modules and the sensors are only generated when the host is connected and powered on in vCenter. Configuration modules are generated whenever vCenter returns the value.
+
+##### Datastore modules on the ESXi agent
+
+The `ESX` block also accepts the datastore module keys: `capacity`, `freeSpace`, `freeSpaceBytes`, `overallocation` and `dsPathStatus`. When the plugin adds these modules to the ESXi host agent, the explicit declaration in the `ESX` block takes precedence over the `Datastore` block for that host. The datastore agent keeps its own configuration.
+
+Configure these modules in the `Datastore` block to change their behaviour for every agent, and in the `ESX` block to change it only for the host agent. The keys and default values are the same as those described in [Datastores](#datastores).
 
 #### Virtual machines
 
