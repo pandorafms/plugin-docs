@@ -4407,7 +4407,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Addon <code>pandorafms.iot</code>, versión <code>1.1</code></td>
+<td>Addon <code>pandorafms.iot</code>, versión <code>1.2</code></td>
 <td>Objetivo documentado</td>
 <td>La versión que describe esta página. Consulte <a href="#identidad-del-addon">Identidad del addon</a></td>
 </tr>
@@ -4482,7 +4482,7 @@
 <p><strong>Iot base</strong>:</p>
 <ul>
 <li><strong>DB path</strong>: ruta del fichero de base de datos del servidor IoT.</li>
-<li><strong>Time window</strong>: consulte <a href="#parametros-de-la-tarea">Parámetros de la tarea</a>. Actualmente no restringe los mensajes que se leen.</li>
+<li><strong>Time window</strong>: número de segundos antes de la ejecución de la tarea desde los que se procesan mensajes. Déjelo vacío o <code>0</code> para procesar todos los mensajes pendientes. Consulte <a href="#parametros-de-la-tarea">Parámetros de la tarea</a>.</li>
 <li><strong>Tentacle IP</strong>, <strong>Tentacle port</strong> y <strong>Tentacle extra options</strong>: dónde y cómo se envían los datos de los agentes generados. Rara vez es necesario cambiarlos.</li>
 </ul>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/images/discovery/iot/wizard-iot-base.png" data-desc-position="bottom"><img alt="Paso del asistente IOT con DB path, Time window y los campos de Tentacle" src="../../../assets/images/discovery/iot/wizard-iot-base.png"></a></p>
@@ -4565,7 +4565,7 @@ filter_end
 <li><strong>Todo mensaje leído se marca como procesado, incluso cuando no coincide con ningún filtro.</strong> Cambiar un filtro no hace que la tarea reprocese mensajes anteriores.</li>
 <li><strong>Agentes</strong>: se crea un agente por cada valor distinto de <code>filter_topic</code>, y su nombre es ese valor tal como está escrito en el filtro, no el tópico MQTT del mensaje. Los filtros con el mismo texto de <code>filter_topic</code> comparten agente. Defina <code>filter_topic</code> en todos los filtros y prefiera texto plano o un patrón legible, porque una expresión regular se convierte en el nombre del agente.</li>
 <li><strong>Módulos</strong>: dentro de una ejecución y de un agente, se conserva el primer módulo generado con un nombre dado y se descartan los mensajes posteriores que resuelven al mismo nombre. Use <code>__topic__</code> o valores capturados en <code>filter_module_name</code> cuando varios tópicos o mensajes deban producir módulos distintos.</li>
-<li><strong>Marcas de tiempo</strong>: la tarea lee los mensajes almacenados después del instante dado por la ventana de tiempo efectiva; consulte la nota en <a href="#parametros-de-la-tarea">Parámetros de la tarea</a>.</li>
+<li><strong>Marcas de tiempo</strong>: cuando Time window es mayor que <code>0</code>, la tarea lee los mensajes almacenados después de <code>ahora - Time window</code>. Los mensajes más antiguos que esa ventana permanecen sin procesar. Consulte <a href="#parametros-de-la-tarea">Parámetros de la tarea</a>.</li>
 <li><strong>Retención</strong>: con independencia del procesamiento, el servidor IoT elimina los mensajes almacenados más antiguos que el periodo de retención (por defecto 86400 segundos), comprobándolo con el intervalo de limpieza configurado.</li>
 </ul>
 <h3 id="agentes-y-modulos-generados">Agentes y módulos generados<a class="headerlink" href="#agentes-y-modulos-generados" title="Permanent link">¶</a></h3>
@@ -4857,7 +4857,7 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>pandora_iot_server
 <td>Time window</td>
 <td>No</td>
 <td>Vacío</td>
-<td>Pensado para limitar los mensajes por antigüedad. En la versión <code>1.1</code> el valor no se transmite al procesador, por lo que no tiene efecto: se leen todos los mensajes sin procesar. Déjelo vacío.</td>
+<td>Número de segundos antes de la ejecución de la tarea desde los que se procesan mensajes. El procesador lee los mensajes almacenados después de <code>ahora - Time window</code>. Déjelo vacío o <code>0</code> para procesar todos los mensajes pendientes.</td>
 </tr>
 <tr>
 <td>Tentacle IP</td>
@@ -4875,7 +4875,7 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>pandora_iot_server
 <td>Tentacle extra options</td>
 <td>No</td>
 <td>Vacío</td>
-<td>Opciones adicionales de Tentacle. Esta versión escribe el valor en la configuración pero no lo lee, por lo que no tiene efecto.</td>
+<td>Opciones adicionales que se pasan al cliente de Tentacle, por ejemplo <code>-z</code> para comprimir los datos.</td>
 </tr>
 </tbody>
 </table>
@@ -5004,7 +5004,7 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>pandora_iot_server
 </tr>
 <tr>
 <td>Versión</td>
-<td><code>1.1</code></td>
+<td><code>1.2</code></td>
 </tr>
 <tr>
 <td>Tipo y sección</td>
@@ -5012,7 +5012,7 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>pandora_iot_server
 </tr>
 <tr>
 <td>Entrada del Marketplace</td>
-<td><a href="https://marketplace.pandorafms.com/entries/pandorafms.iot">pandorafms.iot</a>, actualizada el 2025-11-14</td>
+<td><a href="https://marketplace.pandorafms.com/entries/pandorafms.iot">pandorafms.iot</a>, actualizada el 2026-11-04</td>
 </tr>
 <tr>
 <td>Disponibilidad</td>
