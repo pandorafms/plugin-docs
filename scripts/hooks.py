@@ -181,12 +181,22 @@ def on_post_build(config):
     redirects = config.plugins.get("redirects")
     if redirects:
         for source, target in redirects.config["redirect_maps"].items():
-            if not (source.startswith("en/disco/") and target.startswith("en/discovery/")):
+            if not (
+                source.startswith("en/disco/")
+                and (
+                    target.startswith("en/discovery/")
+                    or target.startswith("en/plugins/")
+                )
+            ):
                 continue
             page = site_dir / source.removesuffix(".md") / "index.html"
             if page.exists():
                 text = page.read_text(encoding="utf-8")
-                text = re.sub(r"(?<!\.\./)\.\./\.\./discovery/", "../../../discovery/", text)
+                text = re.sub(
+                    r"(?<!\.\./)\.\./\.\./(discovery|plugins)/",
+                    r"../../../\1/",
+                    text,
+                )
                 page.write_text(text, encoding="utf-8")
 
     prefix = _version_prefix(config)
