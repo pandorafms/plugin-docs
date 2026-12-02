@@ -96,6 +96,9 @@ Fine-grained task behaviour:
 
 ![VMware detailed step](../assets/images/discovery/vmware/vmware-detailed.png)
 
+!!! note "Disable non-explicit monitoring"
+    The **Disable non-explicit monitoring** checkbox is below **Extra settings**; the capture above is cropped before it.
+
 ## Verify the first run
 
 Run the task from **Management → Discovery → Task list** and check the result in this order.
@@ -222,7 +225,7 @@ The password supplied in the task is encrypted with a symmetric algorithm before
 | Module settings in **Extra settings** are not applied | Confirm the block heading is one of `Datacenter`/`DC`, `Datastore`/`DS`, `ESX`/`ESXi`, `VM`/`VMs` or `RP` (headings are case-insensitive) and that the module identifier exists in [Generated modules](#generated-modules). |
 | A module declared with options does not appear | Check the option names: if none of the options on the line is valid, the plugin disables the module instead of creating it. |
 | Changes to `capacity` or `freeSpace` inside the `ESX` block have no effect | Those modules belong to the datastore agent and are configured in the `Datastore` block. The `ESX` block only overrides them when the plugin also adds them to the host agent. |
-| **Disable non-explicit monitoring** is on but modules still appear | The token must be in the `Configuration` block with value `1`. Modules that already existed on the agent are not deleted: remove them from the console. |
+| **Disable non-explicit monitoring** is on but modules still appear | The token must be in the `Configuration` block, before the first entity block, with value `1`. Modules that already existed on the agent are not deleted: remove them from the console. |
 | Event mode reports that the datacenter agent does not exist | Enable **Scan datacenters** so the datacenter agent is generated, and confirm the console API is reachable with valid credentials. |
 | Event mode reports that event correlation is only available in vCenter | Events cannot be read from a connection that does not expose the vCenter event manager. |
 | Tentacle transfer fails | Confirm the Discovery server can reach **Tentacle IP** on **Tentacle port**, and enable **Retry send**. |
@@ -284,19 +287,38 @@ The Discovery task builds a configuration file for the plugin. The same format i
 
 These parameters apply to the whole execution and are read from the `Configuration` block.
 
+##### Connection
+
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `server` | — | vCenter address or hostname. Required |
 | `datacenter` | — | Datacenter name. Required |
 | `user` | — | vCenter user. Required |
 | `pass` | — | vCenter password. Required |
+| `use_encrypted_password` | `0` | Set to `1` when `pass` is encrypted |
+
+##### Execution
+
+| Parameter | Default | Description |
+| --- | --- | --- |
 | `group` | `1` | Agent group for the generated agents |
 | `interval` | `1` | Agent interval for the generated agents |
-| `use_encrypted_password` | `0` | Set to `1` when `pass` is encrypted |
 | `threads` | `4` | Number of entities monitored concurrently |
 | `autodisabled_agents` | `0` | Set to `1` to create the generated agents in autodisabled mode |
+| `verbosity` | `1` | Set to `0` to suppress informational log messages |
+
+##### Re-scan cache
+
+| Parameter | Default | Description |
+| --- | --- | --- |
 | `enable_recon_interval` | `1` | Enables refreshing the entity list |
 | `recon_interval` | `1` | Seconds before the entity list is refreshed again |
+| `entities_list` | `/tmp/vmware_entities_list.txt` | Cached entity list |
+
+##### Discovery scope
+
+| Parameter | Default | Description |
+| --- | --- | --- |
 | `scan_datacenter` | `1` | Generate the datacenter agent |
 | `scan_datastore` | `1` | Generate an agent per datastore |
 | `scan_esx` | `1` | Generate an agent per ESXi host |
@@ -308,27 +330,64 @@ These parameters apply to the whole execution and are read from the `Configurati
 | `exclusive_vm` | `[]` | JSON list of virtual machine names to monitor |
 | `exclusive_rp` | `[]` | JSON list of resource pool names to monitor |
 | `virtual_network_monitoring` | `0` | Generate an agent per vSwitch |
-| `event_mode` | `0` | Forward vCenter events to Pandora FMS |
+
+##### Module generation
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `disable_non_explicit_monitoring` | `0` | Set to `1` to create only the modules explicitly enabled or configured in the entity blocks; the default module set is not created automatically. Existing modules are not deleted. Read only inside the `Configuration` block, before the first entity block |
+
+##### Transfer
+
+| Parameter | Default | Description |
+| --- | --- | --- |
 | `transfer_mode` | `tentacle` | `tentacle` sends the data through Tentacle; `local` writes it to `local_folder` |
 | `tentacle_ip` | `127.0.0.1` | Tentacle destination address |
 | `tentacle_port` | `41121` | Tentacle destination port |
 | `tentacle_opts` | — | Extra options passed to the Tentacle client |
 | `local_folder` | `/var/spool/pandora/data_in` | Destination folder when `transfer_mode` is `local` |
+| `retry_send` | `0` | Retry the Tentacle transfer on failure |
 | `temporal` | `/tmp` | Working folder for temporary files |
 | `logfile` | `/tmp/vmware_plugin.log` | Execution log file |
-| `entities_list` | `/tmp/vmware_entities_list.txt` | Cached entity list |
+
+##### Event mode
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `event_mode` | `0` | Forward vCenter events to Pandora FMS |
 | `event_pointer_file` | `/tmp/vmware_events_pointer.txt` | Timestamp of the last processed event |
-| `retry_send` | `0` | Retry the Tentacle transfer on failure |
 | `pandora_url` | — | Console API URL, required by event mode |
 | `api_user` | `admin` | Console API user, required by event mode |
 | `api_pass` | `1234` | Console API password, required by event mode |
 | `apiuser_pass` | `pandora` | Console API user password, required by event mode |
-| `verbosity` | `1` | Set to `0` to suppress informational log messages |
+
+##### Naming
+
+| Parameter | Default | Description |
+| --- | --- | --- |
 | `use_ds_entity_name` | `0` | Set to `1` to name datastore agents after the datastore name instead of the managed object ID |
-| `use_ds_alias_as_name` | `0` | Set to `1` to name datastore agents after the datastore name |
+| `use_ds_alias_as_name` | `0` | Set to `1` to use the datastore alias as the agent name; it takes precedence over `use_ds_entity_name`. In the current code the alias is the datastore name |
 | `flat_datastore_agents` | `0` | Set to `1` to group every datastore of the datacenter into a single agent |
 | `discard_empty_adapters` | `0` | Set to `1` to skip ESXi HBA adapters with no targets, devices or paths |
-| `disable_non_explicit_monitoring` | `0` | Set to `1` to create only the modules explicitly enabled or configured in the entity blocks; the default module set is not created automatically. Existing modules are not deleted |
+
+!!! note "Wizard defaults vs. manual defaults"
+    The wizard writes `threads 5` and `recon_interval 300` (5 minutes). If you omit them from a manual configuration file, the plugin uses `threads 4` and `recon_interval 1` (1 second). Set them explicitly in manual files.
+
+##### Example: re-scan interval
+
+The re-scan interval is in seconds. This configuration checks for new entities every 5 minutes:
+
+```text
+Configuration
+server 192.0.2.10
+datacenter DC-Production
+user monitor
+pass <password>
+enable_recon_interval 1
+recon_interval 300
+```
+
+`recon_interval` is the maximum age of the entity cache in seconds; the wizard writes `300` for its default 5 minutes. If the key is omitted in a manual file, the plugin uses `1` second.
 
 #### Entity module blocks
 
@@ -361,7 +420,7 @@ Configuration
 server 192.0.2.10
 datacenter DC-Production
 user monitor
-pass secret
+pass <password>
 disable_non_explicit_monitoring 1
 
 Datacenter
@@ -381,12 +440,15 @@ With `disable_non_explicit_monitoring 1`, no module is created unless it appears
 With **Disable non-explicit monitoring** off, the default set is created and you only need to turn off what you do not want:
 
 ```text
+Datastore
+freeSpace disabled
+
 ESX
-diskRead disabled
-netPkgRx disabled
+cpuUsagePercent disabled
+memoryUsagePercent disabled
 
 VM
-snapshotCounter disabled
+cpuUsagePercent disabled
 ```
 
 Default modules that do not appear in the block are still created.

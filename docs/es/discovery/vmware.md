@@ -96,6 +96,9 @@ Comportamiento detallado de la tarea:
 
 ![Paso VMware detailed](../assets/images/discovery/vmware/vmware-detailed.png)
 
+!!! note "Disable non-explicit monitoring"
+    La casilla **Disable non-explicit monitoring** está debajo de **Extra settings**; la captura anterior está recortada antes de mostrarla.
+
 ## Verificar la primera ejecución
 
 Ejecuta la tarea desde **Management → Discovery → Task list** y comprueba el resultado en este orden.
@@ -222,7 +225,7 @@ La contraseña indicada en la tarea se cifra con un algoritmo simétrico antes d
 | La configuración de módulos en **Extra settings** no se aplica | Comprueba que el encabezado del bloque sea uno de `Datacenter`/`DC`, `Datastore`/`DS`, `ESX`/`ESXi`, `VM`/`VMs` o `RP` (no distingue mayúsculas de minúsculas) y que el identificador del módulo exista en [Módulos generados](#modulos-generados). |
 | Un módulo declarado con opciones no aparece | Repasa los nombres de las opciones: si ninguna de las opciones de la línea es válida, el plugin desactiva el módulo en lugar de crearlo. |
 | Los cambios en `capacity` o `freeSpace` dentro del bloque `ESX` no tienen efecto | Esos módulos pertenecen al agente del datastore y se configuran en el bloque `Datastore`. El bloque `ESX` solo los sobrescribe cuando el plugin los añade también al agente del host. |
-| Activo **Disable non-explicit monitoring** pero siguen apareciendo módulos | El token debe estar en el bloque `Configuration` con el valor `1`. Los módulos que ya existían en el agente no se borran: elimínalos desde la consola. |
+| Activo **Disable non-explicit monitoring** pero siguen apareciendo módulos | El token debe estar en el bloque `Configuration`, antes del primer bloque de entidad, con el valor `1`. Los módulos que ya existían en el agente no se borran: elimínalos desde la consola. |
 | Event mode informa de que el agente del datacenter no existe | Habilita **Scan datacenters** para que se genere el agente del datacenter y confirma que la API de consola sea accesible con credenciales válidas. |
 | Event mode informa de que la correlación de eventos solo está disponible en vCenter | No se pueden leer eventos desde una conexión que no exponga el gestor de eventos de vCenter. |
 | Falla el envío por Tentacle | Confirma que el servidor de Discovery puede alcanzar **Tentacle IP** en **Tentacle port** y habilita **Retry send**. |
@@ -284,19 +287,38 @@ La tarea de Discovery construye un archivo de configuración para el plugin. Se 
 
 Estos parámetros se aplican a toda la ejecución y se leen del bloque `Configuration`.
 
+##### Conexión
+
 | Parámetro | Por defecto | Descripción |
 | --- | --- | --- |
 | `server` | — | Dirección o nombre de host de vCenter. Obligatorio |
 | `datacenter` | — | Nombre del datacenter. Obligatorio |
 | `user` | — | Usuario de vCenter. Obligatorio |
 | `pass` | — | Contraseña de vCenter. Obligatoria |
+| `use_encrypted_password` | `0` | Ponlo a `1` cuando `pass` esté cifrada |
+
+##### Ejecución
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
 | `group` | `1` | Grupo de agentes para los agentes generados |
 | `interval` | `1` | Intervalo de los agentes generados |
-| `use_encrypted_password` | `0` | Ponlo a `1` cuando `pass` esté cifrada |
 | `threads` | `4` | Número de entidades monitorizadas de forma concurrente |
 | `autodisabled_agents` | `0` | Ponlo a `1` para crear los agentes generados en modo autodisabled |
+| `verbosity` | `1` | Ponlo a `0` para suprimir los mensajes informativos del log |
+
+##### Caché de re-escaneo
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
 | `enable_recon_interval` | `1` | Habilita la actualización de la lista de entidades |
 | `recon_interval` | `1` | Segundos antes de que la lista de entidades se vuelva a actualizar |
+| `entities_list` | `/tmp/vmware_entities_list.txt` | Lista de entidades en caché |
+
+##### Alcance del descubrimiento
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
 | `scan_datacenter` | `1` | Genera el agente del datacenter |
 | `scan_datastore` | `1` | Genera un agente por datastore |
 | `scan_esx` | `1` | Genera un agente por host ESXi |
@@ -308,27 +330,64 @@ Estos parámetros se aplican a toda la ejecución y se leen del bloque `Configur
 | `exclusive_vm` | `[]` | Lista JSON de nombres de máquinas virtuales que se van a monitorizar |
 | `exclusive_rp` | `[]` | Lista JSON de nombres de resource pools que se van a monitorizar |
 | `virtual_network_monitoring` | `0` | Genera un agente por vSwitch |
-| `event_mode` | `0` | Reenvía los eventos de vCenter a Pandora FMS |
+
+##### Generación de módulos
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
+| `disable_non_explicit_monitoring` | `0` | Ponlo a `1` para crear solo los módulos habilitados o configurados explícitamente en los bloques de entidad; no genera el set por defecto automáticamente. Los módulos existentes no se eliminan. Solo se lee dentro del bloque `Configuration`, antes del primer bloque de entidad |
+
+##### Transferencia
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
 | `transfer_mode` | `tentacle` | `tentacle` envía los datos por Tentacle; `local` los escribe en `local_folder` |
 | `tentacle_ip` | `127.0.0.1` | Dirección de destino de Tentacle |
 | `tentacle_port` | `41121` | Puerto de destino de Tentacle |
 | `tentacle_opts` | — | Opciones adicionales que se pasan al cliente de Tentacle |
 | `local_folder` | `/var/spool/pandora/data_in` | Carpeta de destino cuando `transfer_mode` es `local` |
+| `retry_send` | `0` | Reintenta el envío por Tentacle si falla |
 | `temporal` | `/tmp` | Carpeta de trabajo para archivos temporales |
 | `logfile` | `/tmp/vmware_plugin.log` | Archivo de log de la ejecución |
-| `entities_list` | `/tmp/vmware_entities_list.txt` | Lista de entidades en caché |
+
+##### Modo de eventos
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
+| `event_mode` | `0` | Reenvía los eventos de vCenter a Pandora FMS |
 | `event_pointer_file` | `/tmp/vmware_events_pointer.txt` | Marca de tiempo del último evento procesado |
-| `retry_send` | `0` | Reintenta el envío por Tentacle si falla |
 | `pandora_url` | — | URL de la API de consola, requerida por event mode |
 | `api_user` | `admin` | Usuario de la API de consola, requerido por event mode |
 | `api_pass` | `1234` | Contraseña de la API de consola, requerida por event mode |
 | `apiuser_pass` | `pandora` | Contraseña del usuario de la API de consola, requerida por event mode |
-| `verbosity` | `1` | Ponlo a `0` para suprimir los mensajes informativos del log |
+
+##### Nombres
+
+| Parámetro | Por defecto | Descripción |
+| --- | --- | --- |
 | `use_ds_entity_name` | `0` | Ponlo a `1` para nombrar los agentes de datastore con el nombre del datastore en lugar del identificador de objeto gestionado |
-| `use_ds_alias_as_name` | `0` | Ponlo a `1` para nombrar los agentes de datastore con el nombre del datastore |
+| `use_ds_alias_as_name` | `0` | Ponlo a `1` para usar el alias del datastore como nombre del agente; tiene precedencia sobre `use_ds_entity_name`. En el código actual el alias es el nombre del datastore |
 | `flat_datastore_agents` | `0` | Ponlo a `1` para agrupar todos los datastores del datacenter en un único agente |
 | `discard_empty_adapters` | `0` | Ponlo a `1` para omitir los adaptadores HBA de ESXi sin targets, dispositivos ni rutas |
-| `disable_non_explicit_monitoring` | `0` | Ponlo a `1` para crear solo los módulos habilitados o configurados explícitamente en los bloques de entidad; no genera el set por defecto automáticamente. Los módulos existentes no se eliminan |
+
+!!! note "Defaults del wizard y del fichero manual"
+    El wizard escribe `threads 5` y `recon_interval 300` (5 minutos). Si los omites en un fichero de configuración manual, el plugin usa `threads 4` y `recon_interval 1` (1 segundo). Indícalos explícitamente en los ficheros manuales.
+
+##### Ejemplo: intervalo de re-escaneo
+
+El intervalo de re-escaneo va en segundos. Esta configuración busca entidades nuevas cada 5 minutos:
+
+```text
+Configuration
+server 192.0.2.10
+datacenter DC-Produccion
+user monitor
+pass <password>
+enable_recon_interval 1
+recon_interval 300
+```
+
+`recon_interval` es la antigüedad máxima de la caché de entidades en segundos; el wizard escribe `300` para sus 5 minutos por defecto. Si se omite en un fichero manual, el plugin usa `1` segundo.
 
 #### Bloques de módulos por entidad
 
@@ -361,7 +420,7 @@ Configuration
 server 192.0.2.10
 datacenter DC-Produccion
 user monitor
-pass secret
+pass <password>
 disable_non_explicit_monitoring 1
 
 Datacenter
@@ -381,12 +440,15 @@ Con `disable_non_explicit_monitoring 1`, ningún módulo se crea si no aparece e
 Con **Disable non-explicit monitoring** desactivado, el set por defecto se crea y solo tienes que desactivar lo que no quieras:
 
 ```text
+Datastore
+freeSpace disabled
+
 ESX
-diskRead disabled
-netPkgRx disabled
+cpuUsagePercent disabled
+memoryUsagePercent disabled
 
 VM
-snapshotCounter disabled
+cpuUsagePercent disabled
 ```
 
 Los módulos del set por defecto que no aparecen en el bloque se siguen creando.
