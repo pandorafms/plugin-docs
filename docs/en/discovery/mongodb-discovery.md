@@ -1,6 +1,6 @@
 # MongoDB Discovery
 
-*Article last updated: 2026-09-08.*
+*Article last updated: 2026-12-01.*
 
 ## What it monitors
 
@@ -14,7 +14,7 @@ A Discovery task creates one agent per target. When **Scan databases** is enable
 
 | Scope | State | Evidence |
 | --- | --- | --- |
-| Plugin version `1.6` (`pandorafms.mongodb`) | Documented target | The version this page describes, as identified by the package definition. See [Plugin identity](#plugin-identity). |
+| Plugin version `1.7` (`pandorafms.mongodb`) | Documented target | The version this page describes, as identified by the package definition. See [Plugin identity](#plugin-identity). |
 | A reachable MongoDB deployment | `Required` | The plugin establishes remote connections to each target through its connection URI. Prerequisite, not a compatibility statement. |
 | A MongoDB user with the `read` or `dbAdmin` role on the monitored databases | `Required` | Needed for the database-level commands. Prerequisite, not a compatibility statement. See [Prepare MongoDB access](#prepare-mongodb-access). |
 | A MongoDB user with the `clusterMonitor` or `clusterAdmin` role | `Required` | Needed for the server statistics. Prerequisite, not a compatibility statement. |
@@ -83,9 +83,11 @@ Force the task from **Management → Discovery → Task list** and check the res
 
 2. **The agents.** One agent appears per reachable target, named by the **Target agents** list or by the target string. With **Create agent per database**, one agent appears per discovered database.
 
-3. **The engine modules.** A reachable target carries its connection, uptime, query, connection, latency and network modules according to the enabled toggles.
+3. **The agent address.** Open the agent and check **IP address**: it is the first host of its connection URI. Credentials, the port and the remaining replica-set hosts are not part of the address. With **Create agent per database**, each database agent inherits the address of its target.
 
-4. **The database modules.** With **Scan databases** enabled, each database carries its collections, indexes, size, status and custom query modules.
+4. **The engine modules.** A reachable target carries its connection, uptime, query, connection, latency and network modules according to the enabled toggles.
+
+5. **The database modules.** With **Scan databases** enabled, each database carries its collections, indexes, size, status and custom query modules.
 
 Targets that cannot be reached are counted in **Targets down** and do not produce agents.
 
@@ -97,7 +99,9 @@ Targets that cannot be reached are counted in **Targets down** and do not produc
 
 The plugin creates one agent per target by default. The agent name is the value from the **Target agents** list that matches the target position, or the target string when none is given. Each generated agent reports `MONGODB` as its operating system, its `os_version` is the MongoDB version returned by the server information (or `Discovery` when it cannot be read), and it belongs to the task's group (by ID) with the task interval. With **Agent autodisable mode** enabled the agents are created in Pandora FMS mode `2`. The generated agents are returned in the plugin JSON output.
 
-With **Create agent per database**, the plugin also creates one agent per database, named `<Custom database agent prefix><target agent> <database name>`, and counts them in **Total agents**.
+The agent's **IP address** is the first host in the connection URI: the scheme, the credentials, the port and the remaining members of a comma-separated replica-set list are not part of it. For `mongodb://monitor.user:password@mongo-prod-01.internal.company.com:27017,replica-02.internal.company.com:27017/my_db`, the address is `mongo-prod-01.internal.company.com`.
+
+With **Create agent per database**, the plugin also creates one agent per database, named `<Custom database agent prefix><target agent> <database name>`, and counts them in **Total agents**. These database agents inherit the target's IP address.
 
 The databases to monitor are collected from the deployment when **Scan databases** is enabled. When a target lists databases after `|` in its URI, only those are monitored; appending `!` to the URI excludes the listed ones and monitors the rest. The engine metrics always go to the target agent, and the per-database metrics go to the database agents when **Create agent per database** is enabled, or to the target agent otherwise.
 
@@ -134,6 +138,7 @@ The target list holds the connection URIs, which may embed a username and a pass
 | Database agents are not created | Enable **Create agent per database**. Without it, the database modules are placed on the target agent. |
 | Custom query modules are missing | The query must be inside `check_begin`/`check_end`, use a permitted read command, and be run with **Scan databases** enabled. Check the crontab expression if the query is scheduled. |
 | Expected modules are missing | Review the **Detailed** toggles: a disabled group produces no modules. |
+| The agent **IP address** is not the expected host | The address is the first host in the URI. Check the host order in the connection string and make sure the URI contains a valid host before the first `:` and comma. |
 
 ## Reference
 
@@ -214,6 +219,23 @@ To monitor every database except a set, append `!` before the `|`:
 ```text
 mongodb://172.17.0.2:27017!|my_db;test
 ```
+
+### Agent address
+
+The **IP address** of a generated agent is taken from the first host in its connection URI:
+
+- The scheme (`mongodb://` or `mongodb+srv://`) and the credentials before the `@` are ignored.
+- If the host includes a port, the address ends at the `:` that precedes it.
+- In a comma-separated replica-set list, only the first host is used; the remaining members are ignored.
+- An IPv6 literal is stored without the surrounding brackets.
+
+For example, the URI below creates an agent whose **IP address** is `prodmongoapp01`:
+
+```text
+mongodb://monitor.user:password@prodmongoapp01:27017,prodmongoapp02:27017,prodmongoapp03:27017/my_db
+```
+
+A URI without credentials works the same way: `mongodb://prodmongoapp01:27017` produces the address `prodmongoapp01`.
 
 ### Target agents
 
@@ -328,6 +350,6 @@ Created when the matching toggle is enabled:
 | Field | Value |
 | --- | --- |
 | App short name | `pandorafms.mongodb` |
-| Plugin version | `1.6` |
+| Plugin version | `1.7` |
 | Type | Discovery application (`.disco`) |
 | Section | Discovery → Applications |
