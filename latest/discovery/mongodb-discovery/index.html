@@ -1461,6 +1461,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#agent-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent address
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#target-agents" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4763,6 +4774,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#agent-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent address
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#target-agents" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4843,7 +4865,7 @@
 
 
 <h1 id="mongodb-discovery">MongoDB Discovery<a class="headerlink" href="#mongodb-discovery" title="Permanent link">¶</a></h1>
-<p><em>Article last updated: 2026-09-08.</em></p>
+<p><em>Article last updated: 2026-12-01.</em></p>
 <h2 id="what-it-monitors">What it monitors<a class="headerlink" href="#what-it-monitors" title="Permanent link">¶</a></h2>
 <p>The MongoDB Discovery plugin connects to MongoDB deployments and databases and turns their state and performance into Pandora FMS agents and modules. It reads a list of targets given as connection URIs, authenticates with the user embedded in each URI, and collects engine metrics through the <code>serverStatus</code>, <code>dbStats</code> and other commands.</p>
 <p>A Discovery task creates one agent per target. When <strong>Scan databases</strong> is enabled it also collects per-database metrics, and when <strong>Create agent per database</strong> is enabled it creates one agent per discovered database. Custom queries can be defined to add one module per query and database.</p>
@@ -4859,7 +4881,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Plugin version <code>1.6</code> (<code>pandorafms.mongodb</code>)</td>
+<td>Plugin version <code>1.7</code> (<code>pandorafms.mongodb</code>)</td>
 <td>Documented target</td>
 <td>The version this page describes, as identified by the package definition. See <a href="#plugin-identity">Plugin identity</a>.</td>
 </tr>
@@ -4946,6 +4968,9 @@
 <p><strong>The agents.</strong> One agent appears per reachable target, named by the <strong>Target agents</strong> list or by the target string. With <strong>Create agent per database</strong>, one agent appears per discovered database.</p>
 </li>
 <li>
+<p><strong>The agent address.</strong> Open the agent and check <strong>IP address</strong>: it is the first host of its connection URI. Credentials, the port and the remaining replica-set hosts are not part of the address. With <strong>Create agent per database</strong>, each database agent inherits the address of its target.</p>
+</li>
+<li>
 <p><strong>The engine modules.</strong> A reachable target carries its connection, uptime, query, connection, latency and network modules according to the enabled toggles.</p>
 </li>
 <li>
@@ -4957,7 +4982,8 @@
 <h2 id="understand-the-results">Understand the results<a class="headerlink" href="#understand-the-results" title="Permanent link">¶</a></h2>
 <h3 id="agents-and-identity">Agents and identity<a class="headerlink" href="#agents-and-identity" title="Permanent link">¶</a></h3>
 <p>The plugin creates one agent per target by default. The agent name is the value from the <strong>Target agents</strong> list that matches the target position, or the target string when none is given. Each generated agent reports <code>MONGODB</code> as its operating system, its <code>os_version</code> is the MongoDB version returned by the server information (or <code>Discovery</code> when it cannot be read), and it belongs to the task's group (by ID) with the task interval. With <strong>Agent autodisable mode</strong> enabled the agents are created in Pandora FMS mode <code>2</code>. The generated agents are returned in the plugin JSON output.</p>
-<p>With <strong>Create agent per database</strong>, the plugin also creates one agent per database, named <code>&lt;Custom database agent prefix&gt;&lt;target agent&gt; &lt;database name&gt;</code>, and counts them in <strong>Total agents</strong>.</p>
+<p>The agent's <strong>IP address</strong> is the first host in the connection URI: the scheme, the credentials, the port and the remaining members of a comma-separated replica-set list are not part of it. For <code>mongodb://monitor.user:password@mongo-prod-01.internal.company.com:27017,replica-02.internal.company.com:27017/my_db</code>, the address is <code>mongo-prod-01.internal.company.com</code>.</p>
+<p>With <strong>Create agent per database</strong>, the plugin also creates one agent per database, named <code>&lt;Custom database agent prefix&gt;&lt;target agent&gt; &lt;database name&gt;</code>, and counts them in <strong>Total agents</strong>. These database agents inherit the target's IP address.</p>
 <p>The databases to monitor are collected from the deployment when <strong>Scan databases</strong> is enabled. When a target lists databases after <code>|</code> in its URI, only those are monitored; appending <code>!</code> to the URI excludes the listed ones and monitors the rest. The engine metrics always go to the target agent, and the per-database metrics go to the database agents when <strong>Create agent per database</strong> is enabled, or to the target agent otherwise.</p>
 <h3 id="modules-by-agent">Modules by agent<a class="headerlink" href="#modules-by-agent" title="Permanent link">¶</a></h3>
 <table>
@@ -5021,6 +5047,10 @@
 <tr>
 <td>Expected modules are missing</td>
 <td>Review the <strong>Detailed</strong> toggles: a disabled group produces no modules.</td>
+</tr>
+<tr>
+<td>The agent <strong>IP address</strong> is not the expected host</td>
+<td>The address is the first host in the URI. Check the host order in the connection string and make sure the URI contains a valid host before the first <code>:</code> and comma.</td>
 </tr>
 </tbody>
 </table>
@@ -5280,6 +5310,18 @@ mongodb://monitor.user:s3cur3P@ss@mongo-prod-01.internal.company.com:27017/my_db
 <p>To monitor every database except a set, append <code>!</code> before the <code>|</code>:</p>
 <div class="highlight"><pre><span></span><code>mongodb://172.17.0.2:27017!|my_db;test
 </code></pre></div>
+<h3 id="agent-address">Agent address<a class="headerlink" href="#agent-address" title="Permanent link">¶</a></h3>
+<p>The <strong>IP address</strong> of a generated agent is taken from the first host in its connection URI:</p>
+<ul>
+<li>The scheme (<code>mongodb://</code> or <code>mongodb+srv://</code>) and the credentials before the <code>@</code> are ignored.</li>
+<li>If the host includes a port, the address ends at the <code>:</code> that precedes it.</li>
+<li>In a comma-separated replica-set list, only the first host is used; the remaining members are ignored.</li>
+<li>An IPv6 literal is stored without the surrounding brackets.</li>
+</ul>
+<p>For example, the URI below creates an agent whose <strong>IP address</strong> is <code>prodmongoapp01</code>:</p>
+<div class="highlight"><pre><span></span><code>mongodb://monitor.user:password@prodmongoapp01:27017,prodmongoapp02:27017,prodmongoapp03:27017/my_db
+</code></pre></div>
+<p>A URI without credentials works the same way: <code>mongodb://prodmongoapp01:27017</code> produces the address <code>prodmongoapp01</code>.</p>
 <h3 id="target-agents">Target agents<a class="headerlink" href="#target-agents" title="Permanent link">¶</a></h3>
 <p>The optional <code>--target_agents</code> file holds one agent name per target, comma-separated or one per line. The position of each name matches the position of the corresponding target in the target list; blank lines are ignored. A blank entry leaves the agent named after the target string.</p>
 <h3 id="command-line-execution">Command-line execution<a class="headerlink" href="#command-line-execution" title="Permanent link">¶</a></h3>
@@ -5460,7 +5502,7 @@ check_end
 </tr>
 <tr>
 <td>Plugin version</td>
-<td><code>1.6</code></td>
+<td><code>1.7</code></td>
 </tr>
 <tr>
 <td>Type</td>

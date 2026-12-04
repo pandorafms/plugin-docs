@@ -1461,6 +1461,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#direccion-del-agente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dirección del agente
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#agentes-objetivo" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4763,6 +4774,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#direccion-del-agente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dirección del agente
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#agentes-objetivo" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4843,7 +4865,7 @@
 
 
 <h1 id="mongodb-discovery">MongoDB Discovery<a class="headerlink" href="#mongodb-discovery" title="Permanent link">¶</a></h1>
-<p><em>Última actualización del artículo: 2026-09-08.</em></p>
+<p><em>Última actualización del artículo: 2026-12-01.</em></p>
 <h2 id="que-monitoriza">Qué monitoriza<a class="headerlink" href="#que-monitoriza" title="Permanent link">¶</a></h2>
 <p>El plugin de Discovery de MongoDB se conecta a despliegues y bases de datos de MongoDB y convierte su estado y su rendimiento en agentes y módulos de Pandora FMS. Lee una lista de objetivos dados como URI de conexión, se autentica con el usuario embebido en cada URI y recoge métricas del motor mediante los comandos <code>serverStatus</code>, <code>dbStats</code> y otros.</p>
 <p>Una tarea de Discovery crea un agente por objetivo. Cuando <strong>Scan databases</strong> está habilitado recoge también métricas por base de datos, y cuando <strong>Create agent per database</strong> está habilitado crea un agente por base de datos descubierta. Se pueden definir consultas personalizadas para añadir un módulo por consulta y base de datos.</p>
@@ -4859,7 +4881,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Versión del plugin <code>1.6</code> (<code>pandorafms.mongodb</code>)</td>
+<td>Versión del plugin <code>1.7</code> (<code>pandorafms.mongodb</code>)</td>
 <td>Objetivo documentado</td>
 <td>La versión que describe esta página, identificada en la definición del paquete. Consulte <a href="#identidad-del-plugin">Identidad del plugin</a>.</td>
 </tr>
@@ -4946,6 +4968,9 @@
 <p><strong>Los agentes.</strong> Aparece un agente por objetivo alcanzable, con el nombre de la lista <strong>Target agents</strong> o la cadena del objetivo. Con <strong>Create agent per database</strong>, aparece un agente por base de datos descubierta.</p>
 </li>
 <li>
+<p><strong>La dirección del agente.</strong> Abra el agente y compruebe <strong>IP address</strong>: es el primer host de su URI de conexión. Las credenciales, el puerto y el resto de hosts del conjunto de réplicas no forman parte de la dirección. Con <strong>Create agent per database</strong>, cada agente de base de datos hereda la dirección de su objetivo.</p>
+</li>
+<li>
 <p><strong>Los módulos del motor.</strong> Un objetivo alcanzable lleva sus módulos de conexión, tiempo de actividad, consultas, conexiones, latencia y red según los conmutadores habilitados.</p>
 </li>
 <li>
@@ -4957,7 +4982,8 @@
 <h2 id="interpretar-los-resultados">Interpretar los resultados<a class="headerlink" href="#interpretar-los-resultados" title="Permanent link">¶</a></h2>
 <h3 id="agentes-e-identidad">Agentes e identidad<a class="headerlink" href="#agentes-e-identidad" title="Permanent link">¶</a></h3>
 <p>El plugin crea un agente por objetivo por defecto. El nombre del agente es el valor de la lista <strong>Target agents</strong> que coincide con la posición del objetivo, o la cadena del objetivo cuando no se indica ninguno. Cada agente generado informa de <code>MONGODB</code> como sistema operativo, su <code>os_version</code> es la versión de MongoDB devuelta por la información del servidor (o <code>Discovery</code> cuando no se puede leer), y pertenece al grupo de la tarea (por ID) con el intervalo de la tarea. Con <strong>Agent autodisable mode</strong> habilitado los agentes se crean en el modo <code>2</code> de Pandora FMS. Los agentes generados se devuelven en la salida JSON del plugin.</p>
-<p>Con <strong>Create agent per database</strong>, el plugin crea además un agente por base de datos, llamado <code>&lt;Custom database agent prefix&gt;&lt;agente objetivo&gt; &lt;nombre de base de datos&gt;</code>, y los cuenta en <strong>Total agents</strong>.</p>
+<p>La <strong>dirección IP</strong> del agente es el primer host de la URI de conexión: el esquema, las credenciales, el puerto y el resto de miembros de una lista de réplicas separada por comas no forman parte de ella. Para <code>mongodb://monitor.user:password@mongo-prod-01.internal.company.com:27017,replica-02.internal.company.com:27017/my_db</code>, la dirección es <code>mongo-prod-01.internal.company.com</code>.</p>
+<p>Con <strong>Create agent per database</strong>, el plugin crea además un agente por base de datos, llamado <code>&lt;Custom database agent prefix&gt;&lt;agente objetivo&gt; &lt;nombre de base de datos&gt;</code>, y los cuenta en <strong>Total agents</strong>. Estos agentes de base de datos heredan la dirección IP de su objetivo.</p>
 <p>Las bases de datos a monitorizar se recogen del despliegue cuando <strong>Scan databases</strong> está habilitado. Cuando un objetivo lista bases de datos tras <code>|</code> en su URI, solo se monitorizan esas; añadir <code>!</code> a la URI excluye las listadas y monitoriza el resto. Las métricas del motor siempre van al agente objetivo, y las métricas por base de datos van a los agentes de base de datos cuando <strong>Create agent per database</strong> está habilitado, o al agente objetivo en caso contrario.</p>
 <h3 id="modulos-por-agente">Módulos por agente<a class="headerlink" href="#modulos-por-agente" title="Permanent link">¶</a></h3>
 <table>
@@ -5021,6 +5047,10 @@
 <tr>
 <td>Faltan módulos esperados</td>
 <td>Revise los conmutadores del paso <strong>Detailed</strong>: un grupo deshabilitado no produce módulos.</td>
+</tr>
+<tr>
+<td>La <strong>dirección IP</strong> del agente no es el host esperado</td>
+<td>La dirección es el primer host de la URI. Compruebe el orden de los hosts en la cadena de conexión y que la URI incluya un host válido antes del primer <code>:</code> y de la primera coma.</td>
 </tr>
 </tbody>
 </table>
@@ -5280,6 +5310,18 @@ mongodb://monitor.user:s3cur3P@ss@mongo-prod-01.internal.company.com:27017/my_db
 <p>Para monitorizar todas las bases de datos excepto un conjunto, añada <code>!</code> antes de la <code>|</code>:</p>
 <div class="highlight"><pre><span></span><code>mongodb://172.17.0.2:27017!|my_db;test
 </code></pre></div>
+<h3 id="direccion-del-agente">Dirección del agente<a class="headerlink" href="#direccion-del-agente" title="Permanent link">¶</a></h3>
+<p>La <strong>dirección IP</strong> de un agente generado se toma del primer host de su URI de conexión:</p>
+<ul>
+<li>Se ignoran el esquema (<code>mongodb://</code> o <code>mongodb+srv://</code>) y las credenciales anteriores a la <code>@</code>.</li>
+<li>Si el host incluye un puerto, la dirección termina en el <code>:</code> que lo precede.</li>
+<li>En una lista de réplicas separada por comas solo se usa el primer host; el resto de miembros se ignoran.</li>
+<li>Un literal IPv6 se guarda sin los corchetes que lo rodean.</li>
+</ul>
+<p>Por ejemplo, la siguiente URI crea un agente cuya <strong>dirección IP</strong> es <code>prodmongoapp01</code>:</p>
+<div class="highlight"><pre><span></span><code>mongodb://monitor.user:password@prodmongoapp01:27017,prodmongoapp02:27017,prodmongoapp03:27017/my_db
+</code></pre></div>
+<p>Una URI sin credenciales funciona igual: <code>mongodb://prodmongoapp01:27017</code> produce la dirección <code>prodmongoapp01</code>.</p>
 <h3 id="agentes-objetivo">Agentes objetivo<a class="headerlink" href="#agentes-objetivo" title="Permanent link">¶</a></h3>
 <p>El archivo opcional <code>--target_agents</code> contiene un nombre de agente por objetivo, separados por comas o una por línea. La posición de cada nombre coincide con la posición del objetivo correspondiente en la lista de objetivos; las líneas en blanco se ignoran. Una entrada en blanco deja el agente con el nombre de la cadena del objetivo.</p>
 <h3 id="ejecucion-en-linea-de-comandos">Ejecución en línea de comandos<a class="headerlink" href="#ejecucion-en-linea-de-comandos" title="Permanent link">¶</a></h3>
@@ -5460,7 +5502,7 @@ check_end
 </tr>
 <tr>
 <td>Versión del plugin</td>
-<td><code>1.6</code></td>
+<td><code>1.7</code></td>
 </tr>
 <tr>
 <td>Tipo</td>
