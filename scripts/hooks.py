@@ -186,6 +186,7 @@ def on_post_build(config):
                 and (
                     target.startswith("en/discovery/")
                     or target.startswith("en/plugins/")
+                    or target.startswith("en/integrations/")
                 )
             ):
                 continue
@@ -193,7 +194,7 @@ def on_post_build(config):
             if page.exists():
                 text = page.read_text(encoding="utf-8")
                 text = re.sub(
-                    r"(?<!\.\./)\.\./\.\./(discovery|plugins)/",
+                    r"(?<!\.\./)\.\./\.\./(discovery|plugins|integrations)/",
                     r"../../../\1/",
                     text,
                 )
