@@ -2219,6 +2219,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Build a panel query">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-module-thresholds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show module thresholds
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -5326,6 +5343,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Build a panel query">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-module-thresholds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show module thresholds
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -5537,7 +5571,7 @@
 
 
 <h1 id="grafana">Grafana<a class="headerlink" href="#grafana" title="Permanent link">¶</a></h1>
-<p><em>Article last updated: 2026-10-26.</em></p>
+<p><em>Article last updated: 2026-12-11.</em></p>
 <h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">¶</a></h2>
 <p>The Grafana addon is a <strong>data source plugin for Grafana</strong>. It is not a Pandora
 FMS monitoring plugin: it is installed inside Grafana, it runs no process on a
@@ -5548,7 +5582,9 @@ plot the history of numeric Pandora FMS modules.</p>
 located under <code>pandora_console/extensions/grafana</code>. The addon stores the base
 URL of that extension plus a Pandora FMS user and password, asks the extension
 which groups, agents and modules that user can see, and then requests the values
-of one module for the time range of each panel.</p>
+of one module for the time range of each panel. Optionally, it also plots the
+warning and critical thresholds configured for the module as additional constant
+series.</p>
 <p>Two execution paths use the configured data source:</p>
 <ul>
 <li><strong>Panels query from the Grafana web client.</strong> The browser of each Grafana user
@@ -5582,12 +5618,17 @@ of one module for the time range of each panel.</p>
 <tr>
 <td>A Pandora FMS node console with the Grafana API extension available</td>
 <td><code>Required</code></td>
-<td>The addon appends <code>/search</code> and <code>/query</code> to the configured extension URL, and the extension answers <code>403</code> on a metaconsole node</td>
+<td>The addon appends <code>/search</code>, <code>/query</code> and <code>/thresholds</code> to the configured extension URL, and the extension answers <code>403</code> on a metaconsole node</td>
 </tr>
 <tr>
 <td>A Pandora FMS user with the read-agents privilege (<code>AR</code>)</td>
 <td><code>Required</code></td>
-<td>Both extension endpoints check that privilege before returning any group</td>
+<td>All three extension endpoints check that privilege before returning data</td>
+</tr>
+<tr>
+<td>Threshold series (plugin 1.1)</td>
+<td><code>Supported</code> from Pandora FMS NG 806</td>
+<td>The <code>/thresholds</code> endpoint is distributed only with the Pandora FMS console installation or upgrade from version 806</td>
 </tr>
 <tr>
 <td>Grafana versions above the declared minimum</td>
@@ -5639,14 +5680,14 @@ installation requirements, not compatibility statements about other versions.</p
 </ul>
 <h3 id="install-the-data-source">Install the data source<a class="headerlink" href="#install-the-data-source" title="Permanent link">¶</a></h3>
 <ol>
-<li>Download <code>pandorafms.grafana.1.0.zip</code> from the
+<li>Download <code>pandorafms.grafana.1.1.zip</code> from the
    <a href="https://marketplace.pandorafms.com/entries/pandorafms.grafana">Marketplace entry</a>.
    The download is limited to licensed users.</li>
 <li>Extract the archive inside the Grafana plugins directory, so that the plugin
    folder sits directly under it:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/var/lib/grafana/plugins
-sudo<span class="w"> </span>unzip<span class="w"> </span>/path/to/pandorafms.grafana.1.0.zip
+sudo<span class="w"> </span>unzip<span class="w"> </span>/path/to/pandorafms.grafana.1.1.zip
 </code></pre></div>
 <ol>
 <li>Restart Grafana so that it loads the plugin.</li>
@@ -5685,7 +5726,7 @@ and must match exactly. Without it, Grafana does not load the plugin and
 <td><strong>Pandora extension</strong></td>
 <td>Yes</td>
 <td>—</td>
-<td>Base URL of the Pandora FMS Grafana API extension, with the scheme and without a trailing slash or endpoint suffix: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. The addon appends <code>/search</code> and <code>/query</code>.</td>
+<td>Base URL of the Pandora FMS Grafana API extension, with the scheme and without a trailing slash or endpoint suffix: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. The addon appends <code>/search</code>, <code>/query</code> and <code>/thresholds</code>.</td>
 </tr>
 <tr>
 <td><strong>Pandora user</strong></td>
@@ -5745,6 +5786,11 @@ and must match exactly. Without it, Grafana does not load the plugin and
 <td>Full-scale switch. Checked, Pandora FMS returns the stored samples. Unchecked, it returns compacted values (averages) and the series name ends in <code>(avg)</code>.</td>
 </tr>
 <tr>
+<td><strong>Thresholds</strong></td>
+<td>Unchecked</td>
+<td>Adds the warning and critical thresholds configured in the module as constant series. Unchecked, the query returns only the module values, as before.</td>
+</tr>
+<tr>
 <td><strong>Group</strong></td>
 <td>Empty</td>
 <td>Narrows the agent list. <code>All</code> (value <code>0</code>) lists every agent. Only groups where the data source user holds <code>AR</code> appear.</td>
@@ -5768,14 +5814,59 @@ and must match exactly. Without it, Grafana does not load the plugin and
   <strong>Module</strong>. The panel keeps querying the old module until you choose a new one,
   so re-select the module after narrowing the lists.</li>
 <li>Every change in the editor reloads the three lists in full, and a change of
-  <strong>Tip</strong>, <strong>Group</strong>, <strong>Agent</strong> or <strong>Module</strong> also runs the query. On
-  installations with many groups, agents or modules this makes the editor
-  slower.</li>
+  <strong>Tip</strong>, <strong>Thresholds</strong>, <strong>Group</strong>, <strong>Agent</strong> or <strong>Module</strong> also runs the
+  query. On installations with many groups, agents or modules this makes the
+  editor slower.</li>
 <li>The data source returns numeric values without unit metadata. Set the unit of
   the panel to match the module.</li>
 <li>To compare modules, add one query per module to the same panel.</li>
 </ul>
-<!-- SCREENSHOT NEEDED: Grafana panel query editor with the Pandorafms Grafana data source and the Label, Tip, Group, Agent and Module fields filled with lab values. -->
+<h4 id="show-module-thresholds">Show module thresholds<a class="headerlink" href="#show-module-thresholds" title="Permanent link">¶</a></h4>
+<p>Check <strong>Thresholds</strong> to receive the warning and critical limits configured in the
+module. The data source requests them from the extension's <code>/thresholds</code> endpoint
+and adds one constant series per configured limit:</p>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Value</th>
+<th>Default color</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;refId&gt; warning min</code></td>
+<td><code>min_warning</code></td>
+<td>Yellow</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; warning max</code></td>
+<td><code>max_warning</code></td>
+<td>Yellow</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; critical min</code></td>
+<td><code>min_critical</code></td>
+<td>Red</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; critical max</code></td>
+<td><code>max_critical</code></td>
+<td>Red</td>
+</tr>
+</tbody>
+</table>
+<p>A limit set to <code>0</code> or left empty is not drawn: in Pandora FMS those values mean
+that the limit is not configured. A module with only minimum limits therefore
+adds only the two minimum series. The threshold series carry a constant value
+across the panel range and appear in the legend like any other series, so they
+can be styled, hidden or overridden with the panel field options.</p>
+<p>The <code>/thresholds</code> endpoint is part of the Grafana API extension of the console
+and is available from Pandora FMS NG 806. The extension is distributed only with
+the Pandora FMS console installation or upgrade, so the thresholds option
+requires at least version 806; on earlier consoles the module values keep working
+and no threshold series are added.</p>
+<!-- SCREENSHOT NEEDED: Grafana panel query editor with the Pandorafms Grafana data source and the Label, Tip, Thresholds, Group, Agent and Module fields filled with lab values. -->
 
 <h3 id="alert-rules">Alert rules<a class="headerlink" href="#alert-rules" title="Permanent link">¶</a></h3>
 <p>The data source declares alerting support, so a Grafana alert rule can use a
@@ -5851,6 +5942,12 @@ followed by one entry per group:</p>
 <li><strong>Unknown periods are gaps.</strong> When Pandora FMS has no value, or marks the
   module data as unknown, the point is null and the panel draws a gap instead of
   a zero.</li>
+<li><strong>Thresholds are extra constant series.</strong> With <strong>Thresholds</strong> checked, each
+  configured warning or critical limit becomes a separate series named after the
+  query (<code>A warning min</code>, <code>A critical min</code>, and so on) with a constant value
+  across the range. The addon does not apply native Grafana threshold bands; use
+  the panel field options and series visibility to style or hide the lines. A
+  module without configured limits adds no extra series.</li>
 <li><strong>Only numeric modules.</strong> The module picker excludes string modules, so they
   cannot be plotted with this data source. Disabled agents and disabled modules
   are also excluded from the pickers.</li>
@@ -5925,7 +6022,7 @@ followed by one entry per group:</p>
 </tr>
 <tr>
 <td>The extension answers <code>404</code></td>
-<td>Wrong path (it must end in <code>/pandora_console/extensions/grafana</code>), a missing extension directory, or a web server that does not apply the rewrite rules that resolve <code>/search</code> and <code>/query</code></td>
+<td>Wrong path (it must end in <code>/pandora_console/extensions/grafana</code>), a missing extension directory, or a web server that does not apply the rewrite rules that resolve <code>/search</code>, <code>/query</code> and <code>/thresholds</code></td>
 </tr>
 <tr>
 <td><strong>Pandorafms Grafana</strong> does not appear in the data source list</td>
@@ -5934,6 +6031,10 @@ followed by one entry per group:</p>
 <tr>
 <td>The series name ends in <code>(avg)</code></td>
 <td><strong>Tip</strong> is unchecked; check it to receive the original samples</td>
+</tr>
+<tr>
+<td>Threshold series do not appear</td>
+<td><strong>Thresholds</strong> is unchecked, the module has no warning or critical limits configured, all its limits are <code>0</code>, or the console extension does not provide the <code>/thresholds</code> endpoint</td>
 </tr>
 <tr>
 <td>An alert rule returns no data</td>
@@ -5961,6 +6062,10 @@ followed by one entry per group:</p>
   permissions.</strong> All Grafana users who can use the data source see the same data.</li>
 <li><strong>String modules cannot be plotted</strong>, and they are not offered in the module
   picker.</li>
+<li><strong>Thresholds are series, not threshold bands.</strong> With <strong>Thresholds</strong> checked
+  the addon adds one constant series per configured non-zero limit. It does not
+  shade the areas between limits or apply native Grafana threshold styling; use
+  panel field overrides and series visibility to adjust the lines.</li>
 <li><strong>The pickers load complete lists.</strong> The addon sends no text filter: the
   group, agent and module lists are downloaded in full each time the editor
   changes, and Grafana filters them in the browser.</li>
@@ -5981,7 +6086,7 @@ followed by one entry per group:</p>
 <td><strong>Pandora extension</strong></td>
 <td>Yes</td>
 <td>—</td>
-<td>Base URL of the extension, with scheme: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. No trailing slash and no <code>/search</code> or <code>/query</code> suffix</td>
+<td>Base URL of the extension, with scheme: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. No trailing slash and no <code>/search</code>, <code>/query</code> or <code>/thresholds</code> suffix</td>
 </tr>
 <tr>
 <td><strong>Pandora user</strong></td>
@@ -6018,6 +6123,11 @@ followed by one entry per group:</p>
 <td>Checked: original samples. Unchecked: compacted averages with the <code>(avg)</code> series suffix</td>
 </tr>
 <tr>
+<td><strong>Thresholds</strong></td>
+<td>Unchecked</td>
+<td>Checked: adds the module warning and critical limits as constant series. Unchecked: module values only</td>
+</tr>
+<tr>
 <td><strong>Group</strong></td>
 <td>Empty</td>
 <td>Group filter for the agent list; <code>All</code> is value <code>0</code></td>
@@ -6035,7 +6145,7 @@ followed by one entry per group:</p>
 </tbody>
 </table>
 <h3 id="extension-endpoints">Extension endpoints<a class="headerlink" href="#extension-endpoints" title="Permanent link">¶</a></h3>
-<p>The addon uses two endpoints relative to the configured base URL. Both accept
+<p>The addon uses three endpoints relative to the configured base URL. All accept
 HTTP basic authentication and return JSON.</p>
 <table>
 <thead>
@@ -6059,11 +6169,19 @@ HTTP basic authentication and return JSON.</p>
 <td><code>{"targets":[{"target":{"agent":"&lt;agent-id&gt;","module":"&lt;module-id&gt;","tip":&lt;boolean&gt;}}],"range":{"from":"&lt;date&gt;","to":"&lt;date&gt;"}}</code></td>
 <td>Array of objects with the series name in <code>target</code> and pairs of <code>[&lt;value&gt;, &lt;timestamp in milliseconds&gt;]</code> in <code>datapoints</code></td>
 </tr>
+<tr>
+<td><code>&lt;extension&gt;/thresholds</code></td>
+<td>Warning and critical limits of a module</td>
+<td><code>{"module":"&lt;module-id&gt;"}</code></td>
+<td>Object with <code>min_warning</code>, <code>max_warning</code>, <code>min_critical</code> and <code>max_critical</code>; limits that are not configured are <code>null</code></td>
+</tr>
 </tbody>
 </table>
 <p>In <code>/query</code> only <code>module</code> and <code>tip</code> are read: the series name is the module name
 reported by Pandora FMS, and the agent value is ignored. Dates are accepted in
 any format that Pandora FMS can parse, for example ISO 8601.</p>
+<p>In <code>/thresholds</code> only <code>module</code> is read. The endpoint requires a Pandora FMS user
+with the <code>AR</code> privilege, like the other two endpoints.</p>
 <h3 id="addon-identity">Addon identity<a class="headerlink" href="#addon-identity" title="Permanent link">¶</a></h3>
 <table>
 <thead>
@@ -6083,7 +6201,7 @@ any format that Pandora FMS can parse, for example ISO 8601.</p>
 </tr>
 <tr>
 <td>Version</td>
-<td><code>1.0</code> — the version of the Marketplace package <code>pandorafms.grafana.1.0.zip</code></td>
+<td><code>1.1</code> — the version of the Marketplace package <code>pandorafms.grafana.1.1.zip</code></td>
 </tr>
 <tr>
 <td>Data source plugin identifier</td>

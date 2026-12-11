@@ -2219,6 +2219,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Crear una consulta de panel">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mostrar-los-umbrales-del-modulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mostrar los umbrales del módulo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -5326,6 +5343,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Crear una consulta de panel">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mostrar-los-umbrales-del-modulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mostrar los umbrales del módulo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -5537,7 +5571,7 @@
 
 
 <h1 id="grafana">Grafana<a class="headerlink" href="#grafana" title="Permanent link">¶</a></h1>
-<p><em>Última actualización del artículo: 2026-10-26.</em></p>
+<p><em>Última actualización del artículo: 2026-12-11.</em></p>
 <h2 id="que-hace">Qué hace<a class="headerlink" href="#que-hace" title="Permanent link">¶</a></h2>
 <p>El addon Grafana es un <strong>plugin de origen de datos para Grafana</strong>. No es un
 plugin de monitorización de Pandora FMS: se instala dentro de Grafana, no
@@ -5549,7 +5583,9 @@ los módulos numéricos de Pandora FMS.</p>
 FMS</strong>, situada en <code>pandora_console/extensions/grafana</code>. El addon guarda la URL
 base de esa extensión y un usuario y una contraseña de Pandora FMS, pide a la
 extensión los grupos, agentes y módulos que ese usuario puede ver, y después
-solicita los valores de un módulo para el rango de tiempo de cada panel.</p>
+solicita los valores de un módulo para el rango de tiempo de cada panel. De forma
+opcional, también representa los umbrales de aviso y crítico configurados en el
+módulo como series constantes adicionales.</p>
 <p>Dos rutas de ejecución usan el origen de datos configurado:</p>
 <ul>
 <li><strong>Los paneles consultan desde el cliente web de Grafana.</strong> El navegador de
@@ -5583,12 +5619,17 @@ solicita los valores de un módulo para el rango de tiempo de cada panel.</p>
 <tr>
 <td>Una consola nodo de Pandora FMS con la extensión API de Grafana disponible</td>
 <td><code>Requerido</code></td>
-<td>El addon añade <code>/search</code> y <code>/query</code> a la URL configurada de la extensión, y la extensión responde <code>403</code> en una metaconsola</td>
+<td>El addon añade <code>/search</code>, <code>/query</code> y <code>/thresholds</code> a la URL configurada de la extensión, y la extensión responde <code>403</code> en una metaconsola</td>
 </tr>
 <tr>
 <td>Un usuario de Pandora FMS con el privilegio de lectura de agentes (<code>AR</code>)</td>
 <td><code>Requerido</code></td>
-<td>Ambos puntos de la extensión comprueban ese privilegio antes de devolver ningún grupo</td>
+<td>Los tres puntos de entrada comprueban ese privilegio antes de devolver datos</td>
+</tr>
+<tr>
+<td>Series de umbral (plugin 1.1)</td>
+<td><code>Soportado</code> desde Pandora FMS NG 806</td>
+<td>El punto de entrada <code>/thresholds</code> se distribuye solo con la instalación o actualización de la consola de Pandora FMS a partir de la versión 806</td>
 </tr>
 <tr>
 <td>Versiones de Grafana posteriores al mínimo declarado</td>
@@ -5643,14 +5684,14 @@ versiones.</p>
 </ul>
 <h3 id="instalar-el-origen-de-datos">Instalar el origen de datos<a class="headerlink" href="#instalar-el-origen-de-datos" title="Permanent link">¶</a></h3>
 <ol>
-<li>Descargue <code>pandorafms.grafana.1.0.zip</code> desde la
+<li>Descargue <code>pandorafms.grafana.1.1.zip</code> desde la
    <a href="https://marketplace.pandorafms.com/entries/pandorafms.grafana">entrada del Marketplace</a>.
    La descarga está limitada a usuarios con licencia.</li>
 <li>Extraiga el archivo dentro del directorio de plugins de Grafana, de forma que
    la carpeta del plugin quede directamente debajo de él:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/var/lib/grafana/plugins
-sudo<span class="w"> </span>unzip<span class="w"> </span>/path/to/pandorafms.grafana.1.0.zip
+sudo<span class="w"> </span>unzip<span class="w"> </span>/path/to/pandorafms.grafana.1.1.zip
 </code></pre></div>
 <ol>
 <li>Reinicie Grafana para que cargue el plugin.</li>
@@ -5690,7 +5731,7 @@ y <strong>Pandorafms Grafana</strong> no aparece en la lista de orígenes de dat
 <td><strong>Pandora extension</strong></td>
 <td>Sí</td>
 <td>—</td>
-<td>URL base de la extensión API de Grafana de Pandora FMS, con el esquema y sin barra final ni sufijo de punto de entrada: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. El addon añade <code>/search</code> y <code>/query</code>.</td>
+<td>URL base de la extensión API de Grafana de Pandora FMS, con el esquema y sin barra final ni sufijo de punto de entrada: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. El addon añade <code>/search</code>, <code>/query</code> y <code>/thresholds</code>.</td>
 </tr>
 <tr>
 <td><strong>Pandora user</strong></td>
@@ -5751,6 +5792,11 @@ y <strong>Pandorafms Grafana</strong> no aparece en la lista de orígenes de dat
 <td>Conmutador de escala completa. Marcado, Pandora FMS devuelve las muestras almacenadas. Desmarcado, devuelve valores compactados (medias) y el nombre de la serie termina en <code>(avg)</code>.</td>
 </tr>
 <tr>
+<td><strong>Thresholds</strong></td>
+<td>Desmarcado</td>
+<td>Añade los umbrales de aviso y crítico configurados en el módulo como series constantes. Desmarcado, la consulta devuelve solo los valores del módulo, como antes.</td>
+</tr>
+<tr>
 <td><strong>Group</strong></td>
 <td>Vacío</td>
 <td>Restringe la lista de agentes. <code>All</code> (valor <code>0</code>) enumera todos los agentes. Solo aparecen los grupos en los que el usuario del origen de datos tiene <code>AR</code>.</td>
@@ -5775,14 +5821,61 @@ y <strong>Pandorafms Grafana</strong> no aparece en la lista de orígenes de dat
   que se elige uno nuevo, así que vuelva a seleccionar el módulo después de
   restringir las listas.</li>
 <li>Cada cambio en el editor recarga las tres listas completas, y un cambio de
-  <strong>Tip</strong>, <strong>Group</strong>, <strong>Agent</strong> o <strong>Module</strong> ejecuta además la consulta. En
-  instalaciones con muchos grupos, agentes o módulos esto hace más lento el
-  editor.</li>
+  <strong>Tip</strong>, <strong>Thresholds</strong>, <strong>Group</strong>, <strong>Agent</strong> o <strong>Module</strong> ejecuta además la
+  consulta. En instalaciones con muchos grupos, agentes o módulos esto hace más
+  lento el editor.</li>
 <li>El origen de datos devuelve valores numéricos sin metadatos de unidad. Fije la
   unidad del panel según el módulo.</li>
 <li>Para comparar módulos, añada una consulta por módulo al mismo panel.</li>
 </ul>
-<!-- SCREENSHOT NEEDED: Editor de consulta de un panel de Grafana con el origen de datos Pandorafms Grafana y los campos Label, Tip, Group, Agent y Module con valores de laboratorio. -->
+<h4 id="mostrar-los-umbrales-del-modulo">Mostrar los umbrales del módulo<a class="headerlink" href="#mostrar-los-umbrales-del-modulo" title="Permanent link">¶</a></h4>
+<p>Marque <strong>Thresholds</strong> para recibir los límites de aviso y crítico configurados en
+el módulo. El origen de datos los solicita al punto de entrada <code>/thresholds</code> de
+la extensión y añade una serie constante por cada límite configurado:</p>
+<table>
+<thead>
+<tr>
+<th>Serie</th>
+<th>Valor</th>
+<th>Color predeterminado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;refId&gt; warning min</code></td>
+<td><code>min_warning</code></td>
+<td>Amarillo</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; warning max</code></td>
+<td><code>max_warning</code></td>
+<td>Amarillo</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; critical min</code></td>
+<td><code>min_critical</code></td>
+<td>Rojo</td>
+</tr>
+<tr>
+<td><code>&lt;refId&gt; critical max</code></td>
+<td><code>max_critical</code></td>
+<td>Rojo</td>
+</tr>
+</tbody>
+</table>
+<p>Un límite con valor <code>0</code> o vacío no se dibuja: en Pandora FMS esos valores
+significan que el límite no está configurado. Por eso un módulo que solo tiene
+límites mínimos añade únicamente las dos series mínimas. Las series de umbral
+tienen un valor constante en todo el rango del panel y aparecen en la leyenda
+como cualquier otra serie, así que se pueden estilizar, ocultar o sobrescribir
+con las opciones de campo del panel.</p>
+<p>El punto de entrada <code>/thresholds</code> forma parte de la extensión API de Grafana de
+la consola y está disponible a partir de Pandora FMS NG 806. La extensión se
+distribuye solo con la instalación o actualización de la consola de Pandora FMS,
+así que la opción de umbrales requiere al menos la versión 806; en consolas
+anteriores los valores del módulo siguen funcionando y no se añaden series de
+umbral.</p>
+<!-- SCREENSHOT NEEDED: Editor de consulta de un panel de Grafana con el origen de datos Pandorafms Grafana y los campos Label, Tip, Thresholds, Group, Agent y Module con valores de laboratorio. -->
 
 <h3 id="reglas-de-alerta">Reglas de alerta<a class="headerlink" href="#reglas-de-alerta" title="Permanent link">¶</a></h3>
 <p>El origen de datos declara compatibilidad con alertas, así que una regla de
@@ -5859,6 +5952,13 @@ primer lugar, seguida de una entrada por grupo:</p>
 <li><strong>Los periodos desconocidos son huecos.</strong> Cuando Pandora FMS no tiene valor, o
   marca los datos del módulo como desconocidos, el punto es nulo y el panel
   dibuja un hueco en lugar de un cero.</li>
+<li><strong>Los umbrales son series constantes adicionales.</strong> Con <strong>Thresholds</strong> marcado,
+  cada límite de aviso o crítico configurado se convierte en una serie aparte con
+  el nombre de la consulta (<code>A warning min</code>, <code>A critical min</code>, etc.) y un valor
+  constante en todo el rango. El addon no aplica las bandas de umbral nativas de
+  Grafana; use las opciones de campo y la visibilidad de series del panel para
+  estilizar u ocultar las líneas. Un módulo sin límites configurados no añade
+  series adicionales.</li>
 <li><strong>Solo módulos numéricos.</strong> El selector de módulos excluye los módulos de
   cadena, así que no se pueden representar con este origen de datos. Los agentes
   y módulos deshabilitados también quedan fuera de los selectores.</li>
@@ -5936,7 +6036,7 @@ primer lugar, seguida de una entrada por grupo:</p>
 </tr>
 <tr>
 <td>La extensión responde <code>404</code></td>
-<td>Ruta incorrecta (debe terminar en <code>/pandora_console/extensions/grafana</code>), directorio de la extensión ausente, o un servidor web que no aplica las reglas de reescritura que resuelven <code>/search</code> y <code>/query</code></td>
+<td>Ruta incorrecta (debe terminar en <code>/pandora_console/extensions/grafana</code>), directorio de la extensión ausente, o un servidor web que no aplica las reglas de reescritura que resuelven <code>/search</code>, <code>/query</code> y <code>/thresholds</code></td>
 </tr>
 <tr>
 <td><strong>Pandorafms Grafana</strong> no aparece en la lista de orígenes de datos</td>
@@ -5945,6 +6045,10 @@ primer lugar, seguida de una entrada por grupo:</p>
 <tr>
 <td>El nombre de la serie termina en <code>(avg)</code></td>
 <td><strong>Tip</strong> está desmarcado; márquelo para recibir las muestras originales</td>
+</tr>
+<tr>
+<td>Las series de umbral no aparecen</td>
+<td><strong>Thresholds</strong> está desmarcado, el módulo no tiene límites de aviso ni crítico configurados, todos sus límites son <code>0</code>, o la extensión de la consola no proporciona el punto de entrada <code>/thresholds</code></td>
 </tr>
 <tr>
 <td>Una regla de alerta no devuelve datos</td>
@@ -5974,6 +6078,11 @@ primer lugar, seguida de una entrada por grupo:</p>
   ven los mismos datos.</li>
 <li><strong>Los módulos de cadena no se pueden representar</strong> y no se ofrecen en el
   selector de módulos.</li>
+<li><strong>Los umbrales son series, no bandas de umbral.</strong> Con <strong>Thresholds</strong> marcado el
+  addon añade una serie constante por cada límite configurado distinto de cero.
+  No sombrea las áreas entre límites ni aplica el estilo nativo de umbrales de
+  Grafana; use las sobrescrituras de campo y la visibilidad de series del panel
+  para ajustar las líneas.</li>
 <li><strong>Los selectores cargan listas completas.</strong> El addon no envía ningún filtro
   de texto: las listas de grupos, agentes y módulos se descargan enteras cada
   vez que cambia el editor, y Grafana las filtra en el navegador.</li>
@@ -5994,7 +6103,7 @@ primer lugar, seguida de una entrada por grupo:</p>
 <td><strong>Pandora extension</strong></td>
 <td>Sí</td>
 <td>—</td>
-<td>URL base de la extensión, con esquema: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. Sin barra final y sin sufijo <code>/search</code> ni <code>/query</code></td>
+<td>URL base de la extensión, con esquema: <code>https://&lt;PANDORA_FMS_URL&gt;/pandora_console/extensions/grafana</code>. Sin barra final y sin sufijo <code>/search</code>, <code>/query</code> ni <code>/thresholds</code></td>
 </tr>
 <tr>
 <td><strong>Pandora user</strong></td>
@@ -6031,6 +6140,11 @@ primer lugar, seguida de una entrada por grupo:</p>
 <td>Marcado: muestras originales. Desmarcado: medias compactadas con el sufijo <code>(avg)</code> en la serie</td>
 </tr>
 <tr>
+<td><strong>Thresholds</strong></td>
+<td>Desmarcado</td>
+<td>Marcado: añade los límites de aviso y crítico del módulo como series constantes. Desmarcado: solo los valores del módulo</td>
+</tr>
+<tr>
 <td><strong>Group</strong></td>
 <td>Vacío</td>
 <td>Filtro de grupo para la lista de agentes; <code>All</code> es el valor <code>0</code></td>
@@ -6048,7 +6162,7 @@ primer lugar, seguida de una entrada por grupo:</p>
 </tbody>
 </table>
 <h3 id="puntos-de-entrada-de-la-extension">Puntos de entrada de la extensión<a class="headerlink" href="#puntos-de-entrada-de-la-extension" title="Permanent link">¶</a></h3>
-<p>El addon usa dos puntos de entrada relativos a la URL base configurada. Ambos
+<p>El addon usa tres puntos de entrada relativos a la URL base configurada. Todos
 aceptan autenticación básica HTTP y devuelven JSON.</p>
 <table>
 <thead>
@@ -6072,12 +6186,20 @@ aceptan autenticación básica HTTP y devuelven JSON.</p>
 <td><code>{"targets":[{"target":{"agent":"&lt;agent-id&gt;","module":"&lt;module-id&gt;","tip":&lt;boolean&gt;}}],"range":{"from":"&lt;date&gt;","to":"&lt;date&gt;"}}</code></td>
 <td>Array de objetos con el nombre de la serie en <code>target</code> y pares de <code>[&lt;value&gt;, &lt;timestamp en milisegundos&gt;]</code> en <code>datapoints</code></td>
 </tr>
+<tr>
+<td><code>&lt;extension&gt;/thresholds</code></td>
+<td>Límites de aviso y crítico de un módulo</td>
+<td><code>{"module":"&lt;module-id&gt;"}</code></td>
+<td>Objeto con <code>min_warning</code>, <code>max_warning</code>, <code>min_critical</code> y <code>max_critical</code>; los límites no configurados son <code>null</code></td>
+</tr>
 </tbody>
 </table>
 <p>En <code>/query</code> solo se leen <code>module</code> y <code>tip</code>: el nombre de la serie es el nombre del
 módulo que informa Pandora FMS, y el valor del agente se ignora. Las fechas se
 aceptan en cualquier formato que Pandora FMS pueda interpretar, por ejemplo
 ISO 8601.</p>
+<p>En <code>/thresholds</code> solo se lee <code>module</code>. El punto de entrada exige un usuario de
+Pandora FMS con el privilegio <code>AR</code>, igual que los otros dos.</p>
 <h3 id="identidad-del-addon">Identidad del addon<a class="headerlink" href="#identidad-del-addon" title="Permanent link">¶</a></h3>
 <table>
 <thead>
@@ -6097,7 +6219,7 @@ ISO 8601.</p>
 </tr>
 <tr>
 <td>Versión</td>
-<td><code>1.0</code> — la versión del paquete del Marketplace <code>pandorafms.grafana.1.0.zip</code></td>
+<td><code>1.1</code> — la versión del paquete del Marketplace <code>pandorafms.grafana.1.1.zip</code></td>
 </tr>
 <tr>
 <td>Identificador del plugin de origen de datos</td>
