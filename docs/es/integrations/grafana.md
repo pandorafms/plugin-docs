@@ -1,6 +1,6 @@
 # Grafana
 
-*Última actualización del artículo: 2026-11-19.*
+*Última actualización del artículo: 2026-12-11.*
 
 ## Qué hace
 
@@ -38,6 +38,7 @@ Dos rutas de ejecución usan el origen de datos configurado:
 | Grafana `10.0.3` o posterior | `Requerido` | El plugin declara `grafanaDependency` `>=10.0.3` |
 | Una consola nodo de Pandora FMS con la extensión API de Grafana disponible | `Requerido` | El addon añade `/search`, `/query` y `/thresholds` a la URL configurada de la extensión, y la extensión responde `403` en una metaconsola |
 | Un usuario de Pandora FMS con el privilegio de lectura de agentes (`AR`) | `Requerido` | Los tres puntos de entrada comprueban ese privilegio antes de devolver datos |
+| Series de umbral (plugin 1.1) | `Soportado` desde Pandora FMS NG 806 | El punto de entrada `/thresholds` se distribuye solo con la instalación o actualización de la consola de Pandora FMS a partir de la versión 806 |
 | Versiones de Grafana posteriores al mínimo declarado | `Sin validar` | No hay una matriz de versiones de Grafana registrada para este addon |
 | Sistema operativo del host de Grafana | `Sin validar` | El addon se ejecuta dentro de Grafana; no hay un sistema operativo registrado |
 
@@ -199,8 +200,11 @@ como cualquier otra serie, así que se pueden estilizar, ocultar o sobrescribir
 con las opciones de campo del panel.
 
 El punto de entrada `/thresholds` forma parte de la extensión API de Grafana de
-la consola. Si la extensión de la consola no lo proporciona, los valores del
-módulo siguen funcionando y no se añaden series de umbral.
+la consola y está disponible a partir de Pandora FMS NG 806. La extensión se
+distribuye solo con la instalación o actualización de la consola de Pandora FMS,
+así que la opción de umbrales requiere al menos la versión 806; en consolas
+anteriores los valores del módulo siguen funcionando y no se añaden series de
+umbral.
 
 <!-- SCREENSHOT NEEDED: Editor de consulta de un panel de Grafana con el origen de datos Pandorafms Grafana y los campos Label, Tip, Thresholds, Group, Agent y Module con valores de laboratorio. -->
 

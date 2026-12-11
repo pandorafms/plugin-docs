@@ -1,6 +1,6 @@
 # Grafana
 
-*Article last updated: 2026-11-19.*
+*Article last updated: 2026-12-11.*
 
 ## What it does
 
@@ -37,6 +37,7 @@ Two execution paths use the configured data source:
 | Grafana `10.0.3` or later | `Required` | The plugin declares `grafanaDependency` `>=10.0.3` |
 | A Pandora FMS node console with the Grafana API extension available | `Required` | The addon appends `/search`, `/query` and `/thresholds` to the configured extension URL, and the extension answers `403` on a metaconsole node |
 | A Pandora FMS user with the read-agents privilege (`AR`) | `Required` | All three extension endpoints check that privilege before returning data |
+| Threshold series (plugin 1.1) | `Supported` from Pandora FMS NG 806 | The `/thresholds` endpoint is distributed only with the Pandora FMS console installation or upgrade from version 806 |
 | Grafana versions above the declared minimum | `Not validated` | No Grafana version matrix is recorded for this addon |
 | Operating system of the Grafana host | `Not validated` | The addon runs inside Grafana; no operating system is recorded |
 
@@ -190,9 +191,11 @@ adds only the two minimum series. The threshold series carry a constant value
 across the panel range and appear in the legend like any other series, so they
 can be styled, hidden or overridden with the panel field options.
 
-The `/thresholds` endpoint is part of the Grafana API extension of the console.
-If the console extension does not provide it, the module values keep working and
-no threshold series are added.
+The `/thresholds` endpoint is part of the Grafana API extension of the console
+and is available from Pandora FMS NG 806. The extension is distributed only with
+the Pandora FMS console installation or upgrade, so the thresholds option
+requires at least version 806; on earlier consoles the module values keep working
+and no threshold series are added.
 
 <!-- SCREENSHOT NEEDED: Grafana panel query editor with the Pandorafms Grafana data source and the Label, Tip, Thresholds, Group, Agent and Module fields filled with lab values. -->
 
