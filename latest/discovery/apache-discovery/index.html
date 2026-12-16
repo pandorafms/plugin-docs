@@ -733,6 +733,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configure the Discovery task">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#post-transform-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-transform rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5157,6 +5174,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configure the Discovery task">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#post-transform-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-transform rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5279,7 +5313,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Plugin version <code>1.5</code></td>
+<td>Plugin version <code>1.6</code></td>
 <td>Documented target</td>
 <td>The version this page describes, as identified by the distributed package and its Marketplace entry.</td>
 </tr>
@@ -5415,9 +5449,49 @@
 <td>Empty</td>
 <td>Custom HTTP <code>User-Agent</code> header applied only to the <code>Apache Urls</code> targets. It is written to the temporary key/value configuration consumed by the plugin, so <code>Advance Apache</code> sections never receive it; each of those sections applies only its own <code>user_agent</code> key.</td>
 </tr>
+<tr>
+<td><code>Parallel workers</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>Number of URLs queried at the same time. The default queries one URL at a time. <code>0</code>, a negative number or a non-numeric value is handled as <code>1</code>, and the effective number never exceeds the number of URLs. It applies to the <code>Apache Urls</code> targets; each <code>Advance Apache</code> section can set its own <code>workers</code> key.</td>
+</tr>
+<tr>
+<td><code>Show post-transform rules</code></td>
+<td>No</td>
+<td>Cleared</td>
+<td>Visual switch that reveals the <code>Post transforms</code> field. It does not enable or disable anything: rules saved in the task apply on every run whether or not the switch is checked.</td>
+</tr>
+<tr>
+<td><code>Post transforms</code></td>
+<td>No</td>
+<td>Commented guide with two example rules</td>
+<td>Optional rule blocks that adjust the configuration of the generated modules. See <a href="#post-transform-rules">Post-transform rules</a>.</td>
+</tr>
 </tbody>
 </table>
 <p>Credentials entered in the task are written to a temporary key/value configuration consumed by the plugin. Restrict access to Pandora FMS and its configuration and temporary files according to the deployment's security policy.</p>
+<h3 id="post-transform-rules">Post-transform rules<a class="headerlink" href="#post-transform-rules" title="Permanent link">¶</a></h3>
+<p>Post-transform rules let the task operator set module configuration, such as thresholds, tags, module group or alert template, without changing the plugin. Each rule is a block of plain-text lines:</p>
+<div class="highlight"><pre><span></span><code>transform_begin
+transform_name       busy workers
+match_module         .*BusyWorkers.*
+set_min_warning      50
+set_max_critical     0
+set_module_group     Application
+set_tags             critical
+transform_end
+</code></pre></div>
+<p>The <code>Post transforms</code> field is pre-filled with a commented guide and two example rules. Remove the single leading <code>#</code> of an example rule line to apply it; lines starting with <code>##</code> are guide text and stay commented. Empty or fully commented content disables the feature.</p>
+<ul>
+<li>A rule selects modules with <code>match_module</code>, a regular expression matched against the final module name, including <code>module_prefix</code>. The match is unanchored (a partial match is enough). Apache modules carry no <code>extra_data</code>, so <code>match_module</code> is the selector to use. Regular expressions must be RE2-compatible: no backreferences and no lookaround.</li>
+<li>A rule applies fields with <code>set_&lt;field&gt;</code> lines. Rules apply in order and, for each field, the last matching rule wins. A value set by a rule replaces the value the plugin or the task would otherwise use, for example <code>module_group</code> replaces the task-level <code>Module Group</code>.</li>
+<li><code>name</code>, <code>type</code> and <code>data</code> cannot be changed.</li>
+<li>Thresholds are half-open ranges <code>[min, max)</code>. A <code>max_warning</code> or <code>max_critical</code> of <code>0</code> means no upper limit, not the literal zero.</li>
+<li>Accepted fields: <code>min_warning</code>, <code>max_warning</code>, <code>min_critical</code>, <code>max_critical</code>, <code>min_warning_forced</code>, <code>max_warning_forced</code>, <code>min_critical_forced</code>, <code>max_critical_forced</code>, <code>min</code>, <code>max</code>, <code>post_process</code>, <code>str_warning</code>, <code>str_critical</code>, <code>str_warning_forced</code>, <code>str_critical_forced</code>, <code>critical_inverse</code>, <code>warning_inverse</code>, <code>quiet</code>, <code>disabled</code>, <code>each_ff</code>, <code>min_ff_event</code>, <code>min_ff_event_normal</code>, <code>min_ff_event_warning</code>, <code>min_ff_event_critical</code>, <code>ff_type</code>, <code>ff_timeout</code>, <code>module_ff_interval</code>, <code>interval</code>, <code>crontab</code>, <code>tags</code>, <code>module_group</code>, <code>module_parent</code>, <code>module_parent_unlink</code>, <code>custom_id</code>, <code>description</code>, <code>critical_instructions</code>, <code>warning_instructions</code>, <code>unknown_instructions</code> and <code>alert_template</code>.</li>
+<li>Module groups, tags and alert templates referenced by a rule must already exist in Pandora FMS.</li>
+<li>The rules are applied when the module is created. Modules that already exist in an agent keep their current configuration.</li>
+</ul>
+<p>A rule with an unknown field, an invalid regular expression or an invalid value is skipped and reported in the execution information with its block number and key. The remaining valid rules and all the monitoring data are still applied and sent, but the task is reported as failed until the rule is fixed.</p>
 <h2 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">¶</a></h2>
 <p>Run the task and confirm these observable results:</p>
 <ol>
@@ -5428,6 +5502,7 @@
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/images/discovery/apache-discovery/task-summary.png" data-desc-position="bottom"><img alt="Apache Discovery execution summary" src="../../assets/images/discovery/apache-discovery/task-summary.png"></a></p>
 <p>A task can create an agent and still report diagnostic information when expected metrics are absent. Review the execution information instead of treating agent creation alone as complete success.</p>
+<p>The task status reflects how many URLs answered. If every URL fails, the task is reported as failed, although the agents are still created with <code>Apache Connection</code> set to <code>0</code>. If only some URLs fail, the task finishes as done and the execution information lists the URLs that failed, so review it after each run.</p>
 <h2 id="understand-the-results">Understand the results<a class="headerlink" href="#understand-the-results" title="Permanent link">¶</a></h2>
 <p>For each URL without a configured <code>agent_name</code>, the plugin derives the internal Pandora FMS agent name as the MD5 of the URL network location, which also becomes the readable alias. When <code>agent_name</code> is configured, the internal name is the MD5 of that value, which also becomes the alias. Agent identity is therefore not per-URL: URLs that share a network location, such as different paths on the same host and port, share a single agent, and their modules accumulate on it. URLs or sections configured with the same <code>agent_name</code> also share a single agent.</p>
 <p>Every agent receives <code>Apache Connection</code> as a <code>generic_proc</code> module. Every other parsed, non-filtered <code>key: value</code> becomes either <code>generic_data</code> when its value is numeric or <code>generic_data_string</code> otherwise. <code>CurrentTime</code>, <code>RestartTime</code>, <code>Scoreboard</code>, <code>ServerUptime</code>, and <code>TLSSessionCacheStatus</code> are filtered. Other parsed keys are emitted even when they are not in the plugin's known-description list.</p>
@@ -5466,6 +5541,22 @@
 <tr>
 <td>Server-plugin mode prints <code>0</code> although an agent exists</td>
 <td>This mode prints <code>1</code> only when at least one agent was counted and <code>info_value</code> is empty. Missing expected metrics or another diagnostic can therefore produce <code>0</code> after agent creation.</td>
+</tr>
+<tr>
+<td>The task is reported as failed and no URL answered</td>
+<td>Every request failed. Read the execution information for the error of each URL: reachability, authentication, certificate verification or URL format.</td>
+</tr>
+<tr>
+<td>The task is done but some agents show <code>Apache Connection</code> as <code>0</code></td>
+<td>Only part of the URLs answered. The execution information lists the URLs that failed.</td>
+</tr>
+<tr>
+<td>The task is reported as failed but the agents have data</td>
+<td>A post-transform rule is invalid. The execution information shows the block and key; fix or comment out that rule. The valid rules were applied.</td>
+</tr>
+<tr>
+<td>The configured post-transform rules have no effect</td>
+<td>Check that <code>match_module</code> matches the final module name, including <code>module_prefix</code>, and that the module group or tag exists. Rules do not change modules that already exist.</td>
 </tr>
 <tr>
 <td>XML transfer fails</td>
@@ -5552,6 +5643,24 @@
 <td>No</td>
 <td>Not set</td>
 <td>Agent interval in seconds.</td>
+</tr>
+<tr>
+<td><code>--workers</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>Number of URLs of each block processed at the same time. <code>0</code>, a negative number or a non-numeric value is handled as <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>--threads</code></td>
+<td>No</td>
+<td>Not set</td>
+<td>Alias of <code>--workers</code>. When both are set, <code>--workers</code> is used.</td>
+</tr>
+<tr>
+<td><code>--post_transforms_conf</code></td>
+<td>No</td>
+<td>Not set</td>
+<td>Path to a file with post-transform rule blocks. A missing or empty file disables the feature.</td>
 </tr>
 <tr>
 <td><code>--as_server_plugin</code></td>
@@ -5645,6 +5754,12 @@
 <td>No</td>
 <td><code>0</code></td>
 <td>Empty values are normalized to module group <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td>No</td>
+<td>Value of <code>--workers</code>, or <code>1</code></td>
+<td>Parallel workers for the URLs of this configuration. <code>threads</code> is accepted as an alias; <code>workers</code> is used when both are set. Values below <code>1</code> are handled as <code>1</code>.</td>
 </tr>
 </tbody>
 </table>

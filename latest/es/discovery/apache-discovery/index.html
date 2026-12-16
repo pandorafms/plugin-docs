@@ -733,6 +733,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuración de la tarea de Discovery">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reglas-post-transform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reglas post-transform
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5157,6 +5174,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuración de la tarea de Discovery">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reglas-post-transform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reglas post-transform
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5279,7 +5313,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Versión del plugin <code>1.5</code></td>
+<td>Versión del plugin <code>1.6</code></td>
 <td>Objetivo documentado</td>
 <td>La versión que describe esta página, según la identifican el paquete distribuido y su entrada de Marketplace.</td>
 </tr>
@@ -5415,9 +5449,49 @@
 <td>Vacío</td>
 <td>Cabecera HTTP <code>User-Agent</code> personalizada que se aplica únicamente a los objetivos de <code>Apache Urls</code>. Se escribe en la configuración temporal de pares clave/valor que consume el plugin, por lo que nunca llega a las secciones de <code>Advance Apache</code>; cada una de esas secciones aplica únicamente su propia clave <code>user_agent</code>.</td>
 </tr>
+<tr>
+<td><code>Parallel workers</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>Número de URL que se consultan al mismo tiempo. Con el valor predeterminado se consulta una URL cada vez. <code>0</code>, un número negativo o un valor no numérico se procesan como <code>1</code>, y el número efectivo nunca supera el número de URL. Se aplica a los objetivos de <code>Apache Urls</code>; cada sección de <code>Advance Apache</code> puede definir su propia clave <code>workers</code>.</td>
+</tr>
+<tr>
+<td><code>Show post-transform rules</code></td>
+<td>No</td>
+<td>Desmarcado</td>
+<td>Interruptor meramente visual que muestra el campo <code>Post transforms</code>. No activa ni desactiva nada: las reglas guardadas en la tarea se aplican en cada ejecución, esté o no marcado el interruptor.</td>
+</tr>
+<tr>
+<td><code>Post transforms</code></td>
+<td>No</td>
+<td>Guía comentada con dos reglas de ejemplo</td>
+<td>Bloques de reglas opcionales que ajustan la configuración de los módulos generados. Consulta <a href="#reglas-post-transform">Reglas post-transform</a>.</td>
+</tr>
 </tbody>
 </table>
 <p>Las credenciales introducidas en la tarea se escriben en una configuración temporal de pares clave/valor que consume el plugin. Restringe el acceso a Pandora FMS y a sus archivos de configuración y temporales según la política de seguridad del despliegue.</p>
+<h3 id="reglas-post-transform">Reglas post-transform<a class="headerlink" href="#reglas-post-transform" title="Permanent link">¶</a></h3>
+<p>Las reglas post-transform permiten al operador de la tarea establecer la configuración de los módulos, como umbrales, etiquetas, grupo de módulos o plantilla de alerta, sin modificar el plugin. Cada regla es un bloque de líneas de texto plano:</p>
+<div class="highlight"><pre><span></span><code>transform_begin
+transform_name       busy workers
+match_module         .*BusyWorkers.*
+set_min_warning      50
+set_max_critical     0
+set_module_group     Application
+set_tags             critical
+transform_end
+</code></pre></div>
+<p>El campo <code>Post transforms</code> viene rellenado con una guía comentada y dos reglas de ejemplo. Quita el único <code>#</code> inicial de las líneas de una regla de ejemplo para aplicarla; las líneas que empiezan por <code>##</code> son texto de la guía y permanecen comentadas. Un contenido vacío o totalmente comentado desactiva la función.</p>
+<ul>
+<li>Una regla selecciona módulos con <code>match_module</code>, una expresión regular que se compara con el nombre final del módulo, incluido <code>module_prefix</code>. La comparación no está anclada (basta una coincidencia parcial). Los módulos de Apache no incluyen <code>extra_data</code>, por lo que el selector que debe usarse es <code>match_module</code>. Las expresiones regulares deben ser compatibles con RE2: sin referencias hacia atrás ni lookaround.</li>
+<li>Una regla aplica campos mediante líneas <code>set_&lt;campo&gt;</code>. Las reglas se aplican en orden y, para cada campo, prevalece la última regla que coincide. Un valor establecido por una regla sustituye al que el plugin o la tarea usarían de otro modo; por ejemplo, <code>module_group</code> sustituye al <code>Module Group</code> de la tarea.</li>
+<li><code>name</code>, <code>type</code> y <code>data</code> no se pueden modificar.</li>
+<li>Los umbrales son rangos semiabiertos <code>[min, max)</code>. Un <code>max_warning</code> o <code>max_critical</code> de <code>0</code> significa sin límite superior, no el cero literal.</li>
+<li>Campos aceptados: <code>min_warning</code>, <code>max_warning</code>, <code>min_critical</code>, <code>max_critical</code>, <code>min_warning_forced</code>, <code>max_warning_forced</code>, <code>min_critical_forced</code>, <code>max_critical_forced</code>, <code>min</code>, <code>max</code>, <code>post_process</code>, <code>str_warning</code>, <code>str_critical</code>, <code>str_warning_forced</code>, <code>str_critical_forced</code>, <code>critical_inverse</code>, <code>warning_inverse</code>, <code>quiet</code>, <code>disabled</code>, <code>each_ff</code>, <code>min_ff_event</code>, <code>min_ff_event_normal</code>, <code>min_ff_event_warning</code>, <code>min_ff_event_critical</code>, <code>ff_type</code>, <code>ff_timeout</code>, <code>module_ff_interval</code>, <code>interval</code>, <code>crontab</code>, <code>tags</code>, <code>module_group</code>, <code>module_parent</code>, <code>module_parent_unlink</code>, <code>custom_id</code>, <code>description</code>, <code>critical_instructions</code>, <code>warning_instructions</code>, <code>unknown_instructions</code> y <code>alert_template</code>.</li>
+<li>Los grupos de módulos, las etiquetas y las plantillas de alerta a las que hace referencia una regla deben existir previamente en Pandora FMS.</li>
+<li>Las reglas se aplican cuando se crea el módulo. Los módulos que ya existen en un agente conservan su configuración actual.</li>
+</ul>
+<p>Una regla con un campo desconocido, una expresión regular no válida o un valor no válido se omite y se comunica en la información de ejecución con su número de bloque y su clave. El resto de reglas válidas y todos los datos de monitorización se siguen aplicando y enviando, pero la tarea se comunica como fallida hasta que se corrija la regla.</p>
 <h2 id="verificacion">Verificación<a class="headerlink" href="#verificacion" title="Permanent link">¶</a></h2>
 <p>Ejecuta la tarea y confirma estos resultados observables:</p>
 <ol>
@@ -5428,6 +5502,7 @@
 </ol>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/images/discovery/apache-discovery/task-summary.png" data-desc-position="bottom"><img alt="Resumen de ejecución de Apache Discovery" src="../../../assets/images/discovery/apache-discovery/task-summary.png"></a></p>
 <p>Una tarea puede crear un agente y, aun así, comunicar información de diagnóstico cuando faltan métricas esperadas. Revisa la información de ejecución en lugar de considerar que la creación del agente demuestra por sí sola un éxito completo.</p>
+<p>El estado de la tarea refleja cuántas URL han respondido. Si todas las URL fallan, la tarea se comunica como fallida, aunque los agentes se crean igualmente con <code>Apache Connection</code> a <code>0</code>. Si solo fallan algunas URL, la tarea termina como realizada y la información de ejecución enumera las URL que han fallado, por lo que conviene revisarla después de cada ejecución.</p>
 <h2 id="interpretacion-de-los-resultados">Interpretación de los resultados<a class="headerlink" href="#interpretacion-de-los-resultados" title="Permanent link">¶</a></h2>
 <p>Para cada URL sin un valor <code>agent_name</code> configurado, el plugin deriva el nombre interno del agente de Pandora FMS como el MD5 de la ubicación de red de la URL, que también se convierte en el alias legible. Cuando se configura <code>agent_name</code>, el nombre interno es el MD5 de ese valor, que también se convierte en el alias. Por tanto, la identidad del agente no es por URL: las URL que comparten una ubicación de red, como distintas rutas en el mismo host y puerto, comparten un único agente y sus módulos se acumulan en él. Las URL o secciones configuradas con el mismo valor <code>agent_name</code> también comparten un único agente.</p>
 <p>Cada agente recibe <code>Apache Connection</code> como módulo <code>generic_proc</code>. Cada valor <code>clave: valor</code> restante, interpretado y no filtrado, se convierte en <code>generic_data</code> si es numérico o en <code>generic_data_string</code> en caso contrario. Se filtran <code>CurrentTime</code>, <code>RestartTime</code>, <code>Scoreboard</code>, <code>ServerUptime</code> y <code>TLSSessionCacheStatus</code>. Las demás claves interpretadas se emiten aunque no estén en la lista de descripciones conocidas del plugin.</p>
@@ -5466,6 +5541,22 @@
 <tr>
 <td>El modo de plugin de servidor imprime <code>0</code> aunque existe un agente</td>
 <td>Este modo solo imprime <code>1</code> cuando se ha contado al menos un agente y <code>info_value</code> está vacío. Por tanto, las métricas esperadas ausentes u otro diagnóstico pueden producir <code>0</code> después de crear un agente.</td>
+</tr>
+<tr>
+<td>La tarea se comunica como fallida y ninguna URL ha respondido</td>
+<td>Han fallado todas las peticiones. Lee en la información de ejecución el error de cada URL: accesibilidad, autenticación, verificación del certificado o formato de la URL.</td>
+</tr>
+<tr>
+<td>La tarea está realizada pero algunos agentes muestran <code>Apache Connection</code> a <code>0</code></td>
+<td>Solo ha respondido una parte de las URL. La información de ejecución enumera las que han fallado.</td>
+</tr>
+<tr>
+<td>La tarea se comunica como fallida pero los agentes tienen datos</td>
+<td>Una regla post-transform no es válida. La información de ejecución indica el bloque y la clave; corrige la regla o coméntala. Las reglas válidas se han aplicado.</td>
+</tr>
+<tr>
+<td>Las reglas post-transform configuradas no tienen efecto</td>
+<td>Comprueba que <code>match_module</code> coincide con el nombre final del módulo, incluido <code>module_prefix</code>, y que el grupo de módulos o la etiqueta existen. Las reglas no modifican los módulos que ya existen.</td>
 </tr>
 <tr>
 <td>Falla la transferencia del XML</td>
@@ -5552,6 +5643,24 @@
 <td>No</td>
 <td>Sin definir</td>
 <td>Intervalo del agente en segundos.</td>
+</tr>
+<tr>
+<td><code>--workers</code></td>
+<td>No</td>
+<td><code>1</code></td>
+<td>Número de URL de cada bloque que se procesan al mismo tiempo. <code>0</code>, un número negativo o un valor no numérico se procesan como <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>--threads</code></td>
+<td>No</td>
+<td>Sin definir</td>
+<td>Alias de <code>--workers</code>. Si se indican ambos, se usa <code>--workers</code>.</td>
+</tr>
+<tr>
+<td><code>--post_transforms_conf</code></td>
+<td>No</td>
+<td>Sin definir</td>
+<td>Ruta a un archivo con bloques de reglas post-transform. Un archivo inexistente o vacío desactiva la función.</td>
 </tr>
 <tr>
 <td><code>--as_server_plugin</code></td>
@@ -5645,6 +5754,12 @@
 <td>No</td>
 <td><code>0</code></td>
 <td>Los valores vacíos se normalizan al grupo de módulos <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td>No</td>
+<td>Valor de <code>--workers</code>, o <code>1</code></td>
+<td>Workers en paralelo para las URL de esta configuración. <code>threads</code> se acepta como alias; si se indican ambos, se usa <code>workers</code>. Los valores inferiores a <code>1</code> se procesan como <code>1</code>.</td>
 </tr>
 </tbody>
 </table>
