@@ -1,6 +1,6 @@
 # Oracle Discovery
 
-*Article last updated: 2026-10-20.*
+*Article last updated: 2026-12-18.*
 
 ## What it monitors
 
@@ -8,7 +8,7 @@ The Oracle Discovery plugin monitors Oracle Database instances by running SQL qu
 
 The plugin creates **one agent per target database**. When a target is an Oracle multitenant container database (CDB), it can additionally discover its pluggable databases (PDBs) and monitor them either inside the container agent or as **one agent per PDB**.
 
-A target can be written as a simple `HOST:PORT/SERVICE` string or as a full Oracle DSN descriptor. DSN descriptors keep multi-address failover and are also used to reach PDBs, whose name is substituted as the service name.
+A target can be written as a simple `HOST:PORT/SERVICE` string or as a full Oracle DSN descriptor. DSN descriptors keep multi-address failover and are also used to reach PDBs, whose name is substituted as the service name. Each generated agent's **IP Address** is taken from the target host; for a DSN descriptor, the plugin uses the value of the first `HOST=` parameter in the descriptor.
 
 The plugin is designed for use through the Pandora FMS **Discovery** system. It does not generate XML agent files: it returns the discovered agents and modules in the JSON output of the execution, and the Discovery task creates them.
 
@@ -143,8 +143,8 @@ If the task reports `Targets down` for a target, work back through [Troubleshoot
 
 ### Agents and cardinality
 
-- **One agent per target string.** The agent name is the target string, unless a **Target agent** name is given for that position. For a plain target, the filter appended after `|` is not part of the agent name. For a DSN target, the name is a readable label derived from the descriptor (`Oracle <HOST>:<PORT>/<SERVICE>`), with a short hash appended when the descriptor contains several addresses or services. The agent's OS is reported as `Oracle` and its OS version as the connected database version (or `Discovery` when it cannot be read).
-- **One agent per PDB, optionally.** When **Create agent per PDB** is enabled, each discovered PDB gets its own agent named `<container agent> - PDB <pdb name>`. Its address is `HOST:PORT/<pdb name>`, or the same generated name when the target is a DSN descriptor. When the option is disabled, each PDB's modules are added to the container agent with a `PDB <pdb name> ` prefix.
+- **One agent per target string.** The agent name is the target string, unless a **Target agent** name is given for that position. For a plain target, the filter appended after `|` is not part of the agent name. For a DSN target, the name is a readable label derived from the descriptor (`Oracle <HOST>:<PORT>/<SERVICE>`), with a short hash appended when the descriptor contains several addresses or services. Its **IP Address** is the target host. For a DSN target, the plugin takes the first `HOST=` value found in the descriptor, so the address remains valid for remote checks such as Host Alive and Host Latency even when the descriptor lists several failover addresses. The agent's OS is reported as `Oracle` and its OS version as the connected database version (or `Discovery` when it cannot be read).
+- **One agent per PDB, optionally.** When **Create agent per PDB** is enabled, each discovered PDB gets its own agent named `<container agent> - PDB <pdb name>`. Its **IP Address** is the same host as the container agent (the target host, or the first `HOST=` value for a DSN descriptor); it does not include the port or PDB name. When the option is disabled, each PDB's modules are added to the container agent with a `PDB <pdb name> ` prefix.
 
 ### Module groups
 
@@ -262,6 +262,8 @@ dsn=(DESCRIPTION=(FAILOVER=ON)(ADDRESS_LIST=(ADDRESS=(PROTOCOL=TCP)(HOST=<HOST_1
 ```
 
 For a DSN target the agent name is not the raw descriptor: the plugin builds a readable label from the first host, port and service (`Oracle <HOST>:<PORT>/<SERVICE>`), and appends a short hash when the descriptor contains several addresses or services.
+
+For the same DSN target, the agent's **IP Address** is the first `HOST=` value in the descriptor. With the failover example above, `HOST_1` is stored as the address even though the descriptor keeps both addresses for connection failover.
 
 When the target is a multitenant container and **Multitenant** is enabled, a PDB filter can be appended with `|`:
 
