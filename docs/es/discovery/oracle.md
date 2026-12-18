@@ -1,6 +1,6 @@
 # Oracle Discovery
 
-*Última actualización del artículo: 2026-10-20.*
+*Última actualización del artículo: 2026-12-18.*
 
 ## Qué monitoriza
 
@@ -8,7 +8,7 @@ El plugin de Discovery de Oracle monitoriza instancias de Oracle Database ejecut
 
 El plugin crea **un agente por base de datos objetivo**. Cuando un objetivo es una base de datos contenedora (CDB) de Oracle multitenant, además puede descubrir sus bases de datos conectables (PDB) y monitorizarlas dentro del agente contenedor o como **un agente por PDB**.
 
-Un objetivo puede escribirse como una cadena simple `HOST:PORT/SERVICE` o como un descriptor DSN completo de Oracle. Los descriptores DSN conservan el failover con varias direcciones y también se usan para alcanzar las PDB, cuyo nombre se sustituye como nombre de servicio.
+Un objetivo puede escribirse como una cadena simple `HOST:PORT/SERVICE` o como un descriptor DSN completo de Oracle. Los descriptores DSN conservan el failover con varias direcciones y también se usan para alcanzar las PDB, cuyo nombre se sustituye como nombre de servicio. La **IP Address** de cada agente generado se toma del host del objetivo; en un descriptor DSN, el plugin usa el valor del primer parámetro `HOST=` del descriptor.
 
 El plugin está pensado para usarse a través del sistema de **Discovery** de Pandora FMS. No genera archivos XML de agente: devuelve los agentes y módulos descubiertos en la salida JSON de la ejecución, y la tarea de Discovery los crea.
 
@@ -143,8 +143,8 @@ Si la tarea informa de `Targets down` para un objetivo, revise la sección [Solu
 
 ### Agentes y cardinalidad
 
-- **Un agente por cadena objetivo.** El nombre del agente es la cadena objetivo, salvo que se indique un nombre en **Target agent** para esa posición. En un objetivo simple, el filtro añadido tras `|` no forma parte del nombre del agente. En un objetivo DSN, el nombre es una etiqueta legible derivada del descriptor (`Oracle <HOST>:<PORT>/<SERVICE>`), con un hash corto añadido cuando el descriptor contiene varias direcciones o servicios. El sistema operativo del agente se informa como `Oracle` y su versión de sistema operativo como la versión de la base de datos conectada (o `Discovery` cuando no se puede leer).
-- **Un agente por PDB, opcionalmente.** Cuando **Create agent per PDB** está habilitado, cada PDB descubierta obtiene su propio agente llamado `<agente contenedor> - PDB <nombre pdb>`. Su dirección es `HOST:PORT/<nombre pdb>`, o el mismo nombre generado cuando el objetivo es un descriptor DSN. Cuando la opción está deshabilitada, los módulos de cada PDB se añaden al agente contenedor con el prefijo `PDB <nombre pdb> `.
+- **Un agente por cadena objetivo.** El nombre del agente es la cadena objetivo, salvo que se indique un nombre en **Target agent** para esa posición. En un objetivo simple, el filtro añadido tras `|` no forma parte del nombre del agente. En un objetivo DSN, el nombre es una etiqueta legible derivada del descriptor (`Oracle <HOST>:<PORT>/<SERVICE>`), con un hash corto añadido cuando el descriptor contiene varias direcciones o servicios. Su **IP Address** es el host del objetivo. En un objetivo DSN, el plugin toma el primer valor `HOST=` encontrado en el descriptor, de modo que la dirección sigue siendo válida para comprobaciones remotas como Host Alive y Host Latency aunque el descriptor incluya varias direcciones de failover. El sistema operativo del agente se informa como `Oracle` y su versión de sistema operativo como la versión de la base de datos conectada (o `Discovery` cuando no se puede leer).
+- **Un agente por PDB, opcionalmente.** Cuando **Create agent per PDB** está habilitado, cada PDB descubierta obtiene su propio agente llamado `<agente contenedor> - PDB <nombre pdb>`. Su **IP Address** es el mismo host que el del agente contenedor (el host del objetivo o, en un descriptor DSN, el primer valor `HOST=`); no incluye el puerto ni el nombre de la PDB. Cuando la opción está deshabilitada, los módulos de cada PDB se añaden al agente contenedor con el prefijo `PDB <nombre pdb> `.
 
 ### Grupos de módulos
 
@@ -262,6 +262,8 @@ dsn=(DESCRIPTION=(FAILOVER=ON)(ADDRESS_LIST=(ADDRESS=(PROTOCOL=TCP)(HOST=<HOST_1
 ```
 
 En un objetivo DSN, el nombre del agente no es el descriptor en bruto: el plugin construye una etiqueta legible con el primer host, puerto y servicio (`Oracle <HOST>:<PORT>/<SERVICE>`), y añade un hash corto cuando el descriptor contiene varias direcciones o servicios.
+
+Para ese mismo objetivo DSN, la **IP Address** del agente es el primer valor `HOST=` del descriptor. En el ejemplo de failover anterior, `HOST_1` se almacena como dirección aunque el descriptor conserve ambas direcciones para el failover de la conexión.
 
 Cuando el objetivo es un contenedor multitenant y **Multitenant** está habilitado, se puede añadir un filtro de PDB con `|`:
 
