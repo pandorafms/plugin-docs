@@ -1,6 +1,6 @@
 # DB2 Discovery
 
-*Última actualización del artículo: 2026-10-28.*
+*Última actualización del artículo: 2026-12-21.*
 
 ## Qué monitoriza
 
@@ -14,7 +14,7 @@ Una tarea de Discovery genera **un agente por cada base de datos objetivo**. No 
 
 | Alcance | Estado | Evidencia |
 |---------|--------|-----------|
-| Addon `pandorafms.db2`, versión `1.3` | Objetivo documentado | La versión que describe esta página. Consulte [Identidad del addon](#identidad-del-addon) |
+| Addon `pandorafms.db2`, versión `1.4` | Objetivo documentado | La versión que describe esta página. Consulte [Identidad del addon](#identidad-del-addon) |
 | Acceso de red desde el servidor de Discovery a cada listener de Db2 (TCP, puerto por defecto `50000`) | `Requerido` | El addon se conecta con el protocolo TCP/IP |
 | Un usuario de Db2 con los permisos de [Usuario de base de datos](#usuario-de-base-de-datos) | `Requerido` | Prerrequisito, no una declaración de compatibilidad |
 | Versiones y plataformas del servidor Db2 | `Sin validar` | No se ha registrado una matriz de versiones de Db2 para este addon |
@@ -55,13 +55,17 @@ Descargue el paquete `.disco` de la entrada del Marketplace de Pandora FMS, cuya
 
 Cárguelo en Pandora FMS. Una vez cargado, **DB2** está disponible al crear tareas de Discovery de tipo aplicación.
 
-<!-- SCREENSHOT NEEDED: Pantalla de creación de tareas de Discovery con la entrada de aplicación DB2 una vez cargado el paquete. -->
+![Aplicaciones de Discovery con la entrada DB2 cargada en Pandora FMS.](../assets/images/discovery/db2/applications-db2.png)
 
 ## Configurar la tarea de Discovery
 
-Cree la tarea y elija **DB2**. La consola presenta los campos en dos pasos; todos los campos se documentan en [Parámetros de la tarea](#parametros-de-la-tarea).
+Cree la tarea y elija **DB2**. El asistente muestra el paso genérico **Task definition** y los dos pasos de configuración del addon, **DB2 Base** y **DB2 Detailed**; todos los campos se documentan en [Parámetros de la tarea](#parametros-de-la-tarea).
 
-1. **DB2 Base** — objetivos, credenciales y límites de tiempo:
+1. **Task definition** — paso común a las tareas de Discovery: nombre y descripción de la tarea, servidor de Discovery, grupo, intervalo y timeout.
+
+    ![Paso Task definition del asistente de la tarea DB2 con nombre, descripción, servidor de Discovery, grupo, intervalo y timeout.](../assets/images/discovery/db2/task-definition.png)
+
+2. **DB2 Base** — objetivos, credenciales y límites de tiempo:
 
     - **DB2 target strings**: las bases de datos a monitorizar, una `SERVER:PORT/DATABASE` por entrada, separadas por comas o una por línea. Las líneas que empiezan por `#` son comentarios. Consulte [Formato de los objetivos](#formato-de-los-objetivos).
     - **User** y **Password**: las credenciales de Db2. Ambas son obligatorias.
@@ -69,17 +73,17 @@ Cree la tarea y elija **DB2**. La consola presenta los campos en dos pasos; todo
 
     ![Paso DB2 Base del asistente con las cadenas de objetivo, el usuario, la contraseña y los selectores de timeout de conexión, de consulta y de ejecución máxima.](../assets/images/discovery/db2/base-step.png)
 
-2. **DB2 Detailed** — ejecución y qué recopilar:
+3. **DB2 Detailed** — ejecución y qué recopilar:
 
-    - **Max threads**: cuántos objetivos se procesan en paralelo.
+    - **Max threads**: número de hilos de trabajo de la tarea. Las llamadas al cliente Db2 se serializan, por lo que las consultas no se ejecutan en paralelo entre objetivos.
     - **Target agent**: nombres de los agentes generados.
     - **Custom module prefix**: texto que se antepone a todos los nombres de módulo.
     - **Get database summary**, **Check transactional log utilization**, **Get number of connections**, **Check DB size** y **Retrieve cache statistics**: activan cada grupo de módulos. Todos están activados por defecto.
     - **Execute custom queries** y **Custom queries**: ejecutan sus propias consultas. El cuadro de texto se muestra cuando **Execute custom queries** está activado. Consulte [Consultas personalizadas](#consultas-personalizadas).
 
-    <!-- SCREENSHOT NEEDED: Paso DB2 Detailed del asistente con Max threads, Target agent, Custom module prefix y las casillas de recopilación. -->
+    ![Paso DB2 Detailed del asistente con Max threads, Target agent, Custom module prefix, las casillas de recopilación y el cuadro de consultas personalizadas.](../assets/images/discovery/db2/detailed-step.png)
 
-El grupo y el intervalo de la tarea proceden del paso genérico de definición de la tarea y se aplican a los agentes que crea.
+El grupo y el intervalo de la tarea proceden del paso **Task definition** y se aplican a los agentes que crea.
 
 ### Tiempos de espera
 
@@ -181,11 +185,17 @@ Fuerce la tarea desde la lista de tareas de Discovery y compruebe el resultado e
 
     Los errores de conexión se registran en la información de ejecución de la tarea.
 
-    <!-- SCREENSHOT NEEDED: Resumen de ejecución de una tarea DB2 en Discovery con Total agents, Targets up y Targets down. -->
+    ![Resumen de ejecución de una tarea DB2 en Discovery con Total agents, Targets up y Targets down.](../assets/images/discovery/db2/task-summary.png)
 
 2. **Los agentes.** Uno por objetivo, con el nombre del objetivo o de la lista **Target agent**.
 
+    ![Lista de agentes filtrada con el agente generado por la tarea DB2, su sistema operativo DB2 y su número de módulos.](../assets/images/discovery/db2/agents-list.png)
+
 3. **Los módulos.** Todos los agentes tienen `DB2 connection`, con valor `1` si la conexión tuvo éxito. El resto de módulos aparecen solo si la conexión tuvo éxito; consulte [Interpretar los resultados](#interpretar-los-resultados).
+
+    ![Tabla de módulos del agente DB2, primera parte, con la cabecera, los módulos de estadísticas y DB2 connection.](../assets/images/discovery/db2/modules-list-1.png)
+
+    ![Continuación de la tabla de módulos del agente DB2 hasta el final de la lista.](../assets/images/discovery/db2/modules-list-2.png)
 
 ## Interpretar los resultados
 
@@ -242,7 +252,7 @@ El fichero de configuración contiene la contraseña: protéjalo con permisos re
 ### Notas de ejecución
 
 - El addon elimina el contenido de su directorio de diagnóstico del cliente Db2 al comienzo de cada ejecución.
-- Cada objetivo usa una conexión que se cierra cuando el objetivo ha sido procesado. Cuando una consulta agota su timeout, esa conexión se descarta y se abre una nueva para la siguiente consulta. El número de conexiones en paralelo nunca supera el número de objetivos.
+- Cada objetivo usa una conexión que se cierra cuando el objetivo ha sido procesado. Cuando una consulta agota su timeout, esa conexión se descarta y se abre una nueva para la siguiente consulta si queda presupuesto antes de **Max execution time**. Las llamadas al cliente Db2 se serializan: aunque haya varios hilos, no se ejecutan consultas simultáneamente y el número de conexiones abiertas nunca supera el número de objetivos.
 
 ## Solución de problemas
 
@@ -282,7 +292,7 @@ El addon no tiene indicador de modo detallado ni de depuración. Su canal de dia
 
 | Campo | Macro | Tipo | Por defecto | Notas |
 |-------|-------|------|-------------|-------|
-| Max threads | `_threads_` | número | `1` | Opcional. Los objetivos se reparten entre los hilos; nunca más hilos que objetivos |
+| Max threads | `_threads_` | número | `1` | Opcional. Número de hilos de trabajo; las llamadas al cliente Db2 se serializan, por lo que las consultas no se ejecutan en paralelo entre objetivos. Nunca más hilos que objetivos |
 | Target agent | `_engineAgent_` | cadena | vacío | Opcional. Nombres de agente separados por comas, en el orden de los objetivos. Vacío usa la cadena del objetivo |
 | Custom module prefix | `_prefixModuleName_` | cadena | vacío | Opcional. Se antepone a todos los nombres de módulo |
 | Get database summary | `_checkDbSummary_` | casilla | activada | Módulos de resumen |
@@ -303,7 +313,7 @@ Se usa en la ejecución manual. Un `clave = valor` por línea. Las opciones num�
 | `interval` | `300` | Intervalo del agente, en segundos |
 | `user` | vacío | Usuario de Db2. Obligatorio |
 | `password` | vacío | Contraseña de Db2. Obligatoria |
-| `threads` | `1` | Número de hilos en paralelo |
+| `threads` | `1` | Número de hilos de trabajo; las llamadas al cliente Db2 se serializan |
 | `connection_timeout` | `20` | Segundos máximos para establecer la conexión y ejecutar la consulta de prueba de un objetivo. Un valor no positivo usa `20` |
 | `query_timeout` | `120` | Segundos máximos de cada consulta. Un valor no positivo usa `120` |
 | `max_execution_time` | `240` | Presupuesto total de la ejecución en segundos. `0` lo desactiva. Debe ser menor que el timeout de la tarea |
@@ -342,6 +352,6 @@ db_size                = 1
 |-----------|-------|
 | Identificador del Marketplace | `pandorafms.db2` |
 | Nombre | DB2 |
-| Versión | `1.3` |
+| Versión | `1.4` |
 | Última actualización en el Marketplace | 2026-08-28 |
 | Disponibilidad | Descarga limitada a usuarios con licencia |
