@@ -1,6 +1,6 @@
 # Advanced Log Parser
 
-*Última actualización del artículo: 2026-09-16.*
+*Última actualización del artículo: 2026-12-22.*
 
 ## Qué hace
 
@@ -66,7 +66,7 @@ module_end
 
 El bloque no necesita `module_name`: el plugin genera sus propios módulos y el agente los añade tal cual, así que un nombre ahí no daría nombre a nada de lo que se ve en la consola. El agente solo lo usa en sus propios mensajes de log, y lo deriva cuando la directiva no está.
 
-La primera ejecución no produce datos: el plugin registra cada fichero coincidente en su final actual. Las ejecuciones posteriores capturan únicamente las líneas nuevas que coinciden.
+Por defecto (`--start-position tail`), la primera ejecución no produce datos: el plugin registra cada fichero coincidente en su final actual. Las ejecuciones posteriores capturan únicamente las líneas nuevas que coinciden. Use `--start-position head` (o `start_position = head` en el fichero de configuración) para emitir el histórico existente en la primera ejecución; consulte [Posición inicial de lectura (tail o head)](#posicion-inicial-de-lectura-tail-o-head).
 
 Entrecomille siempre las opciones que contengan `*`, `?`, `|` u otros metacaracteres del shell, por ejemplo `'.+\.log'` o `'(?i)error'`, para que el shell no las expanda. Ese entrecomillado es del shell de Linux; el agente de Windows ejecuta el comando a través de `cmd.exe`, donde las reglas son distintas. Consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell).
 
@@ -75,7 +75,7 @@ Entrecomille siempre las opciones que contengan `*`, `?`, `|` u otros metacaract
 Cada fichero de log tiene un índice por tipo de origen. El valor de `--source-type` forma parte de la identidad de ese índice, lo que tiene tres consecuencias:
 
 - Dos módulos que lean el mismo fichero de log deben usar valores distintos de `--source-type`. Si lo comparten, comparten el índice y solo el módulo que se ejecuta primero ve las líneas nuevas.
-- Cambiar el `--source-type` de un módulo existente hace que ese módulo vuelva a empezar al final del fichero. Todo lo escrito desde la última ejecución del tipo de origen anterior se omite.
+- Cambiar el `--source-type` de un módulo existente crea un índice nuevo. Con `tail` vuelve a empezar al final del fichero y omite todo lo escrito desde la última ejecución; con `head` relee las líneas históricas desde el principio.
 - El campo `source` de los módulos de log generados lleva el valor de `--source-type` tal cual, de modo que también identifica el origen de los datos en Pandora FMS.
 
 No reutilice un valor de `--source-type` para otro fichero de log y otra combinación de filtros salvo que quiera compartir la posición de lectura.
@@ -106,11 +106,12 @@ name_regex = .+\.log
 content_regex = (?i)error
 source_type = app_errors
 idx_dir = /var/tmp/pandora-logparser
+start_position = tail
 ```
 
 Formato del fichero:
 
-- Una línea `clave = valor`. Las claves válidas son `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `source_type`, `idx_dir` y `max_line_bytes`.
+- Una línea `clave = valor`. Las claves válidas son `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `source_type`, `idx_dir`, `max_line_bytes` y `start_position`.
 - Los espacios alrededor de `=` se ignoran y el valor se recorta. Un patrón que deba empezar o terminar con un espacio usa la secuencia de escape `\x20`.
 - `#` inicia un comentario solo al principio de la línea, por lo que un valor puede contener `#`. Las líneas en blanco se ignoran.
 - Se aceptan un BOM UTF-8 y finales de línea CR/LF.
@@ -124,6 +125,30 @@ Precedencia:
 - El filtro de contenido se resuelve como un grupo. Cuando la línea de comandos proporciona `--content-regex` o `--content-regex-base64`, las claves `content_regex` y `content_regex_base64` del fichero se ignoran por completo.
 - Dos fuentes del filtro de contenido en la misma capa son un error: dos opciones de línea de comandos, o bien `content_regex` y `content_regex_base64` en el fichero.
 - Sin ninguna fuente se aplica el valor por defecto `.*`. Al menos una fuente de opciones debe proporcionar `dir`.
+
+### Posición inicial de lectura (tail o head)
+
+Use `--start-position tail|head`, o la clave `start_position` del fichero de configuración, para elegir dónde empieza a leerse un fichero de log sin índice. El valor por defecto es `tail`:
+
+| Valor | Primera ejecución de un fichero sin índice | Ejecuciones posteriores |
+| --- | --- | --- |
+| `tail` (por defecto) | Registra el fichero en su final actual y no emite líneas históricas. | Emite solo las líneas escritas desde la ejecución anterior. |
+| `head` | Lee el fichero entero desde el principio y emite las líneas históricas coincidentes. | Emite solo las líneas escritas desde la ejecución anterior. |
+
+La opción solo se aplica cuando no existe índice para ese fichero y `source_type`:
+
+- Si ya existe un índice, `start_position` se ignora, aunque sea `head`. Cambiar la opción no relee el fichero ni crea duplicados.
+- Con `head`, la regla se aplica también a un fichero que aparece en una ejecución posterior: su primera lectura empieza en el offset 0 en lugar de omitir todo lo ya escrito.
+- La rotación y el truncado mantienen su comportamiento actual con ambos valores: un fichero reemplazado o truncado se lee desde el principio.
+- Cualquier valor distinto de `tail` o `head` se rechaza al arrancar con estado de salida `1`.
+
+Cuando `head` empieza en el offset 0 se elimina un BOM UTF-8 inicial y se aplica con normalidad el charset configurado. Una última línea sin salto de línea no se emite hasta que llega su terminador, igual que en cualquier otra lectura.
+
+Tenga en cuenta estos riesgos al usar `head`:
+
+- **Duplicados si se pierde el índice**: con `head`, borrar el índice, usar un `--idx-dir` temporal que el sistema limpia, o cambiar `--source-type` o `--idx-dir` crea un índice nuevo y relee el fichero entero. En Windows el directorio de índices por defecto es `%TEMP%`, así que use un `--idx-dir` persistente en producción.
+- **Tamaño del primer envío**: todas las líneas coincidentes de la primera lectura se emiten en un único `log_module`. Con `head` sobre un log muy grande el primer módulo puede ser enorme. Actualmente no hay un tope de bytes por ejecución; divida el fichero o use filtros de contenido si la primera lectura es demasiado grande.
+- **Cambiar `--source-type`**: crea un índice nuevo; con `head` las líneas históricas se vuelven a emitir con el nuevo tipo de origen.
 
 ### Windows: valores no ASCII y metacaracteres del shell
 
@@ -224,7 +249,7 @@ touch /var/log/myapp/app.log
 pandora_logparser --dir /var/log/myapp --name-regex '.+\.log' --content-regex '(?i)error' --source-type app_errors --idx-dir /var/tmp/pandora-logparser
 ```
 
-La primera ejecución no imprime nada y termina con estado `0`: ha registrado el fichero en su final actual.
+La primera ejecución no imprime nada y termina con estado `0`: ha registrado el fichero en su final actual. Para leer el contenido histórico en esa primera ejecución, use `--start-position head` (o `start_position = head` en el fichero de configuración); consulte [Posición inicial de lectura (tail o head)](#posicion-inicial-de-lectura-tail-o-head).
 
 2. Añada una línea coincidente:
 
@@ -266,9 +291,9 @@ Una tercera ejecución sin líneas nuevas no imprime nada y termina con estado `
 
 El plugin mantiene un índice por fichero de log y tipo de origen en `--idx-dir`. El índice guarda la posición en bytes donde se dejó de leer.
 
-Cuando el plugin encuentra un fichero de log por primera vez, lo registra en su final actual y no captura nada, de modo que el contenido histórico nunca se vuelca. En ejecuciones posteriores lee desde la posición guardada y procesa solo las líneas nuevas.
+Por defecto (`start_position = tail`), cuando el plugin encuentra un fichero de log por primera vez, lo registra en su final actual y no captura nada, de modo que el contenido histórico no se captura. Con `start_position = head` lee el fichero desde el principio, emite una vez las líneas históricas coincidentes y guarda el offset. En ejecuciones posteriores lee desde la posición guardada y procesa solo las líneas nuevas. Los ficheros que aparecen en ejecuciones posteriores siguen el mismo comportamiento en su primera lectura.
 
-Eliminar o perder un índice hace que ese fichero de log vuelva a empezar al final del fichero: la siguiente ejecución lo registra en su final actual y omite las líneas ya escritas.
+Eliminar o perder un índice restablece ese fichero de log a su comportamiento de primera ejecución: con `tail`, la siguiente ejecución lo registra en su final actual y omite las líneas ya escritas; con `head`, vuelve a leer el fichero entero y vuelve a emitir las líneas históricas.
 
 El análisis no es recursivo. Solo se consideran los ficheros que están directamente dentro de `--dir`, y los subdirectorios se ignoran.
 
@@ -352,13 +377,14 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 - Un fichero que no termina en salto de línea mantiene su última línea parcial sin leer hasta que llega el terminador. Una línea que nunca se termina nunca se emite.
 - El plugin valida como máximo los 64 KiB inmediatamente anteriores a la posición guardada. Una reescritura en el sitio que deje sin cambios la identidad del fichero, el tamaño y esos bytes no se detecta.
 - Solo se decodifica UTF-8.
+- Con `head`, la primera lectura de un fichero grande se emite en un único `log_module`; no hay límite de bytes por ejecución.
 - El plugin no es recursivo e ignora los subdirectorios.
 
 ### Resolución de problemas
 
 | Síntoma | Causa probable | Comprobación |
 | --- | --- | --- |
-| La primera ejecución no genera salida | Comportamiento esperado: el índice registra cada fichero en su final. | Añada una línea coincidente y ejecute el plugin de nuevo. |
+| La primera ejecución no genera salida | Comportamiento esperado con el `tail` por defecto: el índice registra cada fichero en su final. | Si necesita las líneas históricas, use `start_position = head` y borre el índice si ya se había creado; si no, añada una línea coincidente y ejecute el plugin de nuevo. |
 | Un módulo nunca genera datos | Otro módulo usa el mismo `--source-type` sobre el mismo fichero, o se cambió el tipo de origen y el índice volvió a empezar al final del fichero. | Asigne a cada módulo su propio `--source-type`; consulte [Índices y el tipo de origen](#indices-y-el-tipo-de-origen). |
 | Un patrón que funcionaba en otro sitio no coincide | La coincidencia distingue mayúsculas de minúsculas, o el fichero de log no está en UTF-8. | Añada `(?i)` si debe ignorar las mayúsculas; confirme la codificación del fichero. |
 | Un patrón no ASCII no coincide en Windows | El agente convirtió la línea de comandos a la página de códigos ANSI antes de que el plugin arrancara. | Coloque el valor en el fichero de configuración o use `--content-regex-base64`; consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell). |
@@ -381,6 +407,7 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 | `--source-type <nombre>` | No | `syslog` | Valor del campo `source` de los módulos de log generados y parte de la identidad del índice. Un valor vacío recae en `syslog`. |
 | `--idx-dir <ruta>` | No | Directorio temporal del sistema operativo | Directorio donde se almacenan los ficheros de índice. Se crea si no existe. |
 | `--max-line-bytes <n>` | No | `1048576` | Tamaño máximo aceptado de una línea de log, en bytes. Debe ser un entero positivo. |
+| `--start-position <modo>` | No | `tail` | Posición inicial de lectura para ficheros sin índice: `tail` los registra en EOF sin emitir histórico; `head` los lee desde el principio. Los índices existentes lo ignoran. Cualquier otro valor se rechaza. |
 | `-h`, `--help` | No | — | Muestra la ayuda y termina con estado `0`. |
 
 ### Claves del fichero de configuración
@@ -394,6 +421,7 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 | `source_type` | `syslog` | Equivale a `--source-type`. |
 | `idx_dir` | Directorio temporal del sistema operativo | Equivale a `--idx-dir`. |
 | `max_line_bytes` | `1048576` | Equivale a `--max-line-bytes`. Debe ser un entero válido. |
+| `start_position` | `tail` | Equivale a `--start-position`. Valores válidos: `tail` y `head`. |
 
 `content_regex` y `content_regex_base64` no pueden aparecer juntas en el mismo fichero.
 
