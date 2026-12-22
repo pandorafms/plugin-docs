@@ -1,6 +1,6 @@
 # Advanced Log Parser
 
-*Article last updated: 2026-09-16.*
+*Article last updated: 2026-12-22.*
 
 ## What it does
 
@@ -66,7 +66,7 @@ module_end
 
 The block needs no `module_name`: the plugin generates its own modules and the agent appends them unchanged, so a name there would not name anything you see in the console. The agent only uses it in its own log messages, and derives one when the directive is absent.
 
-The first execution produces no data: the plugin records each matching file at its current end. Later executions capture only the new matching lines.
+By default (`--start-position tail`), the first execution produces no data: the plugin records each matching file at its current end. Later executions capture only the new matching lines. Use `--start-position head` (or `start_position = head` in the configuration file) to emit the existing historical lines on the first run; see [Start position (tail or head)](#start-position-tail-or-head).
 
 Always quote options that contain `*`, `?`, `|` or other shell metacharacters, for example `'.+\.log'` or `'(?i)error'`, so that the shell does not expand them. That is Linux shell quoting; the Windows agent runs the command through `cmd.exe`, where the rules are different. See [Windows: non-ASCII values and shell metacharacters](#windows-non-ascii-values-and-shell-metacharacters).
 
@@ -75,7 +75,7 @@ Always quote options that contain `*`, `?`, `|` or other shell metacharacters, f
 Each log file has one index per source type. The `--source-type` value is part of the identity of that index, which has three consequences:
 
 - Two modules that read the same log file must use different `--source-type` values. If they share it, they share the index and only the module that runs first sees the new lines.
-- Changing the `--source-type` of an existing module makes that module start again at the end of the file. Everything written since the last run of the previous source type is skipped.
+- Changing the `--source-type` of an existing module creates a new index. With `tail` it starts again at the end of the file and skips everything written since the last run; with `head` it reads the historical lines again from the beginning.
 - The `source` field of the generated log modules carries the `--source-type` value verbatim, so it also identifies the data origin in Pandora FMS.
 
 Do not reuse a `--source-type` value for a different log file and filter combination unless you intend to share the read position.
@@ -106,11 +106,12 @@ name_regex = .+\.log
 content_regex = (?i)error
 source_type = app_errors
 idx_dir = /var/tmp/pandora-logparser
+start_position = tail
 ```
 
 File format:
 
-- One `key = value` per line. The valid keys are `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `source_type`, `idx_dir` and `max_line_bytes`.
+- One `key = value` per line. The valid keys are `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `source_type`, `idx_dir`, `max_line_bytes` and `start_position`.
 - Whitespace around `=` is ignored and the value is trimmed. A pattern that must begin or end with a space uses the escape `\x20`.
 - `#` starts a comment only at the beginning of a line, so a value may contain `#`. Blank lines are ignored.
 - A UTF-8 BOM and CR/LF line endings are accepted.
@@ -124,6 +125,30 @@ Precedence:
 - The content filter is resolved as a group. When the command line provides `--content-regex` or `--content-regex-base64`, the `content_regex` and `content_regex_base64` keys of the file are ignored entirely.
 - Two content filter sources inside the same layer are an error: two command-line options, or both `content_regex` and `content_regex_base64` in the file.
 - With no source at all, the default `.*` applies. At least one option source must provide `dir`.
+
+### Start position (tail or head)
+
+Use `--start-position tail|head`, or the `start_position` key of the configuration file, to choose where a log file without an index starts being read. The default is `tail`:
+
+| Value | First run of a file without an index | Later runs |
+| --- | --- | --- |
+| `tail` (default) | Records the file at its current end and emits no historical lines. | Emit only lines written after the previous run. |
+| `head` | Reads the whole file from the beginning and emits the matching historical lines. | Emit only lines written after the previous run. |
+
+The setting only applies when there is no index for that file and `source_type`:
+
+- If an index already exists, `start_position` is ignored, even if it is `head`. Changing the setting does not reread the file or create duplicates.
+- With `head`, the rule also applies to a file that appears in a later run: its first reading starts at offset 0 instead of skipping everything already written.
+- Rotation and truncation keep their existing behaviour for both values: a replaced or truncated file is read from the beginning.
+- Any value other than `tail` or `head` is rejected at startup with exit status `1`.
+
+A leading UTF-8 BOM is stripped and the configured charset is applied normally when `head` starts at offset 0. A trailing line without a newline is not emitted until its terminator arrives, as in any other read.
+
+Keep these risks in mind when using `head`:
+
+- **Duplicates after losing the index**: with `head`, deleting the index, using a temporary `--idx-dir` that is cleaned by the system, or changing `--source-type` or `--idx-dir` creates a new index and reads the whole log again. On Windows the default index directory is `%TEMP%`, so use a persistent `--idx-dir` for production.
+- **Size of the first delivery**: all matching lines from the first read are emitted in a single `log_module`. With `head` on a very large log the first module can be very large. There is currently no per-run byte cap; split the file or use content filters if the first read is too large.
+- **Changing `--source-type`**: creates a new index; with `head` the historical lines are emitted again under the new source type.
 
 ### Windows: non-ASCII values and shell metacharacters
 
@@ -224,7 +249,7 @@ touch /var/log/myapp/app.log
 pandora_logparser --dir /var/log/myapp --name-regex '.+\.log' --content-regex '(?i)error' --source-type app_errors --idx-dir /var/tmp/pandora-logparser
 ```
 
-The first run prints nothing and exits with status `0`: it has recorded the file at its current end.
+The first run prints nothing and exits with status `0`: it has recorded the file at its current end. To read the historical content on that first run, use `--start-position head` (or `start_position = head` in the configuration file); see [Start position (tail or head)](#start-position-tail-or-head).
 
 2. Append a matching line:
 
@@ -266,9 +291,9 @@ A third run with no new lines prints nothing and exits with status `0`. Files wi
 
 The plugin keeps one index per log file and source type in `--idx-dir`. The index records the byte offset where reading stopped.
 
-When the plugin encounters a log file for the first time it records the file at its current end and captures nothing, so historical content is never dumped. On later runs it reads from the recorded offset and processes only the new lines.
+By default (`start_position = tail`), when the plugin encounters a log file for the first time it records the file at its current end and captures nothing, so historical content is not captured. With `start_position = head` it reads the file from the beginning and emits the matching historical lines once, then saves the offset. On later runs it reads from the recorded offset and processes only the new lines. Files discovered in later runs follow the same first-read behaviour.
 
-Removing or losing an index makes that log file start again at end-of-file: the next run records the file at its current end and skips the lines already written.
+Removing or losing an index resets that log file to its first-run behaviour: with `tail` the next run records the file at its current end and skips the lines already written; with `head` the next run reads the whole file again and emits the historical lines again.
 
 The scan is not recursive. Only the files directly inside `--dir` are considered, and subdirectories are ignored.
 
@@ -352,13 +377,14 @@ The exit status is `0` for a successful run or for `--help`, and `1` for invalid
 - A file that does not end with a newline keeps its trailing partial line unread until the terminator arrives. A line that is never terminated is never emitted.
 - The plugin validates at most the 64 KiB immediately before the saved offset. An in-place rewrite that leaves the file identity, the size and those bytes unchanged is not detected.
 - Only UTF-8 is decoded.
+- With `head`, the first read of a large file is emitted in a single `log_module`; there is no per-run byte limit.
 - The plugin is not recursive and ignores subdirectories.
 
 ### Troubleshooting
 
 | Symptom | Likely cause | Check |
 | --- | --- | --- |
-| No output on the first run | Expected behaviour: the index records each file at its end. | Append a matching line and run the plugin again. |
+| No output on the first run | Expected behaviour with the default `tail`: the index records each file at its end. | If historical lines are needed, use `start_position = head` and remove the index if one was already created; otherwise append a matching line and run the plugin again. |
 | A module never produces data | Another module uses the same `--source-type` over the same file, or the source type was changed and the index restarted at end-of-file. | Give each module its own `--source-type`; see [Indexes and the source type](#indexes-and-the-source-type). |
 | A pattern that worked elsewhere matches nothing | Matching is case-sensitive, or the log file is not UTF-8. | Add `(?i)` if case must be ignored; confirm the file encoding. |
 | A non-ASCII pattern matches nothing on Windows | The agent converted the command line to the ANSI code page before the plugin started. | Put the value in the configuration file, or use `--content-regex-base64`; see [Windows: non-ASCII values and shell metacharacters](#windows-non-ascii-values-and-shell-metacharacters). |
@@ -381,6 +407,7 @@ The exit status is `0` for a successful run or for `--help`, and `1` for invalid
 | `--source-type <name>` | No | `syslog` | Value of the `source` field of the generated log modules and part of the index identity. An empty value falls back to `syslog`. |
 | `--idx-dir <dir>` | No | Temporary directory of the operating system | Directory where the index files are stored. It is created if it does not exist. |
 | `--max-line-bytes <n>` | No | `1048576` | Maximum accepted log line size in bytes. Must be a positive integer. |
+| `--start-position <mode>` | No | `tail` | Initial read position for files without an index: `tail` records them at EOF without emitting history; `head` reads them from the beginning. Existing indexes ignore it. Any other value is rejected. |
 | `-h`, `--help` | No | — | Print the help and exit with status `0`. |
 
 ### Configuration file keys
@@ -394,6 +421,7 @@ The exit status is `0` for a successful run or for `--help`, and `1` for invalid
 | `source_type` | `syslog` | Equivalent to `--source-type`. |
 | `idx_dir` | Temporary directory of the operating system | Equivalent to `--idx-dir`. |
 | `max_line_bytes` | `1048576` | Equivalent to `--max-line-bytes`. It must be a valid integer. |
+| `start_position` | `tail` | Equivalent to `--start-position`. Valid values are `tail` and `head`. |
 
 `content_regex` and `content_regex_base64` cannot both be present in the same file.
 
