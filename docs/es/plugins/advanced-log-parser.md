@@ -1,12 +1,12 @@
 # Advanced Log Parser
 
-*Última actualización del artículo: 2026-09-16.*
+*Última actualización del artículo: 2026-12-22.*
 
 ## Qué hace
 
-Advanced Log Parser monitoriza ficheros de log desde Pandora FMS. En cada ejecución recorre un directorio, selecciona ficheros por nombre y líneas por contenido mediante expresiones regulares, e imprime las líneas coincidentes como entradas `log_module` de Pandora FMS en la salida estándar.
+Advanced Log Parser monitoriza ficheros de log desde Pandora FMS. En cada ejecución recorre un directorio, selecciona ficheros por nombre y líneas o entradas multilínea por contenido mediante expresiones regulares, e imprime las líneas coincidentes como entradas `log_module` de Pandora FMS en la salida estándar.
 
-El plugin lee cada fichero de log de forma incremental. Mantiene un índice por fichero de log y por tipo de origen, de modo que cada ejecución captura solo las líneas escritas desde la ejecución anterior en lugar de todo el fichero. Las líneas capturadas se codifican en Base64, lo que mantiene válido el XML generado sea cual sea el contenido del log.
+El plugin lee cada fichero de log de forma incremental. Mantiene un índice por fichero de log y por tipo de origen, de modo que cada ejecución captura solo las líneas o entradas escritas desde la ejecución anterior en lugar de todo el fichero. El texto capturado se codifica en Base64, lo que mantiene válido el XML generado sea cual sea el contenido del log.
 
 El plugin se ejecuta como plugin de agente de Pandora FMS (`module_plugin`) y también puede ejecutarse manualmente. No crea ningún agente propio: los módulos de log que emite pertenecen al agente que lo ejecuta.
 
@@ -110,7 +110,7 @@ idx_dir = /var/tmp/pandora-logparser
 
 Formato del fichero:
 
-- Una línea `clave = valor`. Las claves válidas son `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `source_type`, `idx_dir` y `max_line_bytes`.
+- Una línea `clave = valor`. Las claves válidas son `dir`, `name_regex`, `content_regex`, `content_regex_base64`, `entry_start_regex`, `entry_start_regex_base64`, `entry_end_regex`, `entry_end_regex_base64`, `source_type`, `idx_dir`, `max_line_bytes` y `max_entry_bytes`.
 - Los espacios alrededor de `=` se ignoran y el valor se recorta. Un patrón que deba empezar o terminar con un espacio usa la secuencia de escape `\x20`.
 - `#` inicia un comentario solo al principio de la línea, por lo que un valor puede contener `#`. Las líneas en blanco se ignoran.
 - Se aceptan un BOM UTF-8 y finales de línea CR/LF.
@@ -121,9 +121,80 @@ Formato del fichero:
 Precedencia:
 
 - Una opción indicada explícitamente en la línea de comandos prevalece clave por clave sobre el valor del fichero. Un `--name-regex '.*'` explícito sigue siendo una elección explícita.
-- El filtro de contenido se resuelve como un grupo. Cuando la línea de comandos proporciona `--content-regex` o `--content-regex-base64`, las claves `content_regex` y `content_regex_base64` del fichero se ignoran por completo.
-- Dos fuentes del filtro de contenido en la misma capa son un error: dos opciones de línea de comandos, o bien `content_regex` y `content_regex_base64` en el fichero.
-- Sin ninguna fuente se aplica el valor por defecto `.*`. Al menos una fuente de opciones debe proporcionar `dir`.
+- Los patrones de contenido, de inicio de entrada y de fin de entrada se resuelven cada uno como un grupo independiente. Cuando la línea de comandos proporciona `--content-regex` o `--content-regex-base64`, las claves `content_regex` y `content_regex_base64` del fichero se ignoran por completo. La misma regla se aplica a `--entry-start-regex`/`--entry-start-regex-base64` y a `--entry-end-regex`/`--entry-end-regex-base64`.
+- Dos fuentes de patrón en la misma capa son un error: dos opciones de línea de comandos para el mismo patrón, o bien las dos claves del mismo patrón en el fichero (por ejemplo `content_regex` y `content_regex_base64`).
+- Sin ninguna fuente el patrón de contenido usa el valor por defecto `.*` y los patrones de inicio y fin de entrada quedan sin definir, de modo que no hay delimitador por ese lado. Al menos una fuente de opciones debe proporcionar `dir`.
+
+### Entradas multilínea
+
+Por defecto el plugin trata cada línea física como una entrada independiente. Para capturar y filtrar entradas multilínea como documentos XML o trazas de pila, configure un patrón de inicio de entrada, un patrón de fin de entrada o ambos.
+
+| Patrón de inicio | Patrón de fin | Límites de la entrada |
+| --- | --- | --- |
+| Sin definir | Sin definir | Modo línea a línea: cada línea es una entrada, como en versiones anteriores. |
+| Definido | Sin definir | Una entrada empieza en una línea que coincide con el patrón de inicio y termina en la línea anterior a la siguiente línea que coincide con el patrón de inicio. |
+| Definido | Definido | Una entrada empieza en una línea que coincide con el patrón de inicio y termina en la primera línea que coincide con el patrón de fin, que se incluye en la entrada. |
+| Sin definir | Definido | Una entrada empieza en la primera línea posterior a la línea de cierre anterior y termina en la primera línea que coincide con el patrón de fin, que se incluye en la entrada. |
+
+Resolución de patrones:
+
+- Los patrones de contenido, de inicio de entrada y de fin de entrada son grupos independientes y siguen las mismas reglas de precedencia descritas en [Fichero de configuración](#fichero-de-configuracion).
+- Cada patrón admite una opción de línea de comandos, una opción Base64 de línea de comandos o las claves correspondientes del fichero de configuración. Dos fuentes en la misma capa para el mismo patrón son un error.
+- Base64 acepta los alfabetos estándar y URL-safe, con o sin relleno. El valor decodificado debe ser UTF-8 válido y no debe quedar vacío tras quitar un BOM inicial y los bytes CR/LF finales. El patrón decodificado no se imprime nunca en los mensajes de error.
+
+Filtrado y codificación de las entradas:
+
+- Las líneas de una entrada se unen con caracteres `\n` reales, y el patrón de contenido se aplica a la entrada completa en lugar de a cada línea individual.
+- Después de que el filtro de contenido coincide, los saltos de línea internos de la entrada se codifican como el literal `{{\n}}` antes de la codificación Base64. El servidor de Pandora FMS decodifica este marcador desde #20254 y Log Viewer muestra estas entradas multilínea. Una entrada de una sola línea no tiene saltos internos y se emite sin cambios, sin el marcador.
+- Las líneas fuera de una entrada, como el texto anterior a la primera línea de inicio, se ignoran.
+
+Entradas pendientes y casos límite:
+
+- Una entrada que no se ha cerrado no se emite. El índice no avanza más allá de su primera línea, así que la siguiente ejecución sigue leyendo y la completa.
+- Con un patrón de inicio y sin patrón de fin, la última entrada de un fichero se retiene hasta que aparece una nueva línea de inicio. Configure también un patrón de fin cuando el log tenga un terminador fiable.
+- Si aparece una nueva línea de inicio mientras una entrada sigue abierta, la entrada anterior se cierra en la línea previa a la nueva línea de inicio y se emite si coincide. El plugin escribe un único aviso resumen por fichero y ejecución.
+- Una entrada mayor que `--max-entry-bytes` se descarta con un aviso y se consume hasta su línea de cierre. Después el plugin continúa con la entrada siguiente.
+- Las instalaciones existentes que no configuran patrones de inicio o fin de entrada conservan la misma salida. Los ficheros de índice existentes se reutilizan sin migración.
+
+Ejemplo con un log XML que contiene líneas de traza de pila:
+
+```xml
+<event>
+  <level>ERROR</level>
+  <message>Connection refused</message>
+  <stack>main.go:42</stack>
+</event>
+<event>
+  <level>INFO</level>
+  <message>Started</message>
+</event>
+```
+
+Con la configuración siguiente, cada elemento `<event>` es una entrada y solo se emiten las entradas cuyo nivel es `ERROR`:
+
+```
+dir = /var/log/myapp
+name_regex = .+\.log
+entry_start_regex = ^<event>
+entry_end_regex = ^</event>$
+content_regex = (?i)<level>ERROR</level>
+source_type = app_errors
+idx_dir = /var/tmp/pandora-logparser
+```
+
+Las mismas opciones en la línea de comandos:
+
+```bash
+pandora_logparser --dir /var/log/myapp --name-regex '.+\.log' --entry-start-regex '^<event>' --entry-end-regex '^</event>$' --content-regex '(?i)<level>ERROR</level>' --source-type app_errors --idx-dir /var/tmp/pandora-logparser
+```
+
+Para la entrada coincidente, el texto decodificado de `data` tiene este aspecto antes de codificarse en Base64:
+
+```
+<event>{{\n}}  <level>ERROR</level>{{\n}}  <message>Connection refused</message>{{\n}}  <stack>main.go:42</stack>{{\n}}</event>
+```
+
+Un log de traza de pila se delimita del mismo modo, por ejemplo con `entry_start_regex = ^[0-9]{4}-[0-9]{2}-[0-9]{2}[ T]` y `entry_end_regex = ^$` cuando una línea en blanco termina cada entrada.
 
 ### Windows: valores no ASCII y metacaracteres del shell
 
@@ -136,7 +207,7 @@ Los dos modos de fallo no son igual de visibles:
 | Valor | Síntoma |
 | --- | --- |
 | `dir` | La ruta no existe después de la conversión. La ejecución falla con estado de salida `1`. |
-| `content_regex`, `name_regex` | El patrón compila y no coincide nunca. La ejecución termina bien, no imprime nada y no captura datos. |
+| `content_regex`, `name_regex`, `entry_start_regex`, `entry_end_regex` | El patrón compila y no coincide nunca. La ejecución termina bien, no imprime nada y no captura datos. |
 
 El segundo caso es el peligroso: nada falla, así que un patrón no ASCII parece correcto en la configuración mientras no captura nada de forma silenciosa.
 
@@ -186,7 +257,7 @@ source_type = app_errors
 module_plugin "%ProgramFiles%\pandora_agent\util\pandora_logparser.exe" --config "C:\ProgramData\PandoraFMS\logparser.conf"
 ```
 
-**Base64 (`--content-regex-base64`)** — para el patrón de contenido. Base64 es ASCII y no contiene ningún metacaracter del shell, así que evita tanto la página de códigos como `cmd.exe`. Genere el valor a partir de los bytes UTF-8 del patrón:
+**Base64 (`--content-regex-base64`, `--entry-start-regex-base64`, `--entry-end-regex-base64`)** — para los patrones de contenido y de delimitación de entradas. Base64 es ASCII y no contiene ningún metacaracter del shell, así que evita tanto la página de códigos como `cmd.exe`. Genere el valor a partir de los bytes UTF-8 del patrón:
 
 ```bash
 printf '%s' 'Ошибка' | base64
@@ -198,7 +269,7 @@ Ese comando imprime `0J7RiNC40LHQutCw`. En Windows, use PowerShell:
 [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('Ошибка'))
 ```
 
-**Escapes Unicode (`\x{...}`)** — mantiene la línea de comandos en ASCII sin necesidad de un fichero de configuración. Los resuelve el motor de expresiones regulares de Go, así que son válidos en `--content-regex` y `--name-regex`:
+**Escapes Unicode (`\x{...}`)** — mantiene la línea de comandos en ASCII sin necesidad de un fichero de configuración. Los resuelve el motor de expresiones regulares de Go, así que son válidos en `--content-regex`, `--name-regex`, `--entry-start-regex` y `--entry-end-regex`:
 
 ```
 --content-regex '\x{041E}\x{0428}\x{0418}\x{0411}\x{041A}\x{0410}'
@@ -208,7 +279,7 @@ Un escape solo funciona dentro de una expresión regular. No existe ninguna sint
 
 #### Lo que no funciona
 
-- Texto no ASCII en la línea de comandos. El agente lo convierte antes de que el plugin arranque, así que `--dir` falla con estado de salida `1` y `--content-regex` falla de forma silenciosa.
+- Texto no ASCII en la línea de comandos. El agente lo convierte antes de que el plugin arranque, así que `--dir` falla con estado de salida `1` y `--content-regex` o un patrón de entrada falla de forma silenciosa.
 - Escribir los valores en la página de códigos ANSI dentro de `pandora_agent.conf`. El agente lee la línea de comandos como UTF-8 y la convierte a ANSI, así que los bytes ANSI ya están corruptos antes de esa conversión.
 - Comillas simples alrededor de un patrón que contenga cualquiera de los metacaracteres anteriores. `cmd.exe` no trata las comillas simples como entrecomillado, así que el patrón se parte y la ejecución falla.
 - Un patrón que contenga `%NOMBRE%`. `cmd.exe` lo expande antes de que arranque el plugin y las comillas dobles no lo impiden, así que no hay ninguna forma en la línea de comandos que funcione. Use el fichero de configuración.
@@ -285,20 +356,20 @@ En cada ejecución el plugin elimina los índices cuyo fichero de log ya no exis
 
 ### Modelo de coincidencia
 
-- La coincidencia se aplica a cada línea física del log.
+- Por defecto, la coincidencia se aplica a cada línea física del log. Cuando se configuran patrones de inicio o fin de entrada, las líneas se agrupan en entradas y el patrón de contenido se aplica a la entrada completa, con sus líneas unidas por saltos de línea. Consulte [Entradas multilínea](#entradas-multilinea).
 - La coincidencia distingue mayúsculas de minúsculas. Un patrón que deba ignorarlas necesita un `(?i)` explícito, como en `(?i)error`.
-- Una entrada de varias líneas, como una traza de pila, se captura como fragmentos de línea separados y no puede coincidir como un todo.
+- Sin delimitadores de entrada, una entrada de varias líneas como una traza de pila se captura como fragmentos de línea separados y no puede coincidir como un todo. Configure `--entry-start-regex` y `--entry-end-regex` para capturarla como una sola entrada.
 - El texto se trata como UTF-8. UTF-16 y las páginas de códigos de la plataforma no se decodifican, por lo que un patrón UTF-8 no coincide con un fichero de log escrito en otra codificación.
 - Un BOM UTF-8 al principio de un fichero de log se elimina antes de la coincidencia, de modo que los anclajes `^` siguen aplicándose a la primera línea.
 
 ### Salida
 
-Por cada fichero analizado que tenga líneas nuevas coincidentes, el plugin emite una entrada `log_module`:
+Por cada fichero analizado que tenga líneas o entradas nuevas coincidentes, el plugin emite una entrada `log_module`:
 
 | Campo | Contenido |
 | --- | --- |
 | `source` | El valor de `--source-type`, tal cual. Identifica el origen de los datos en Pandora FMS. |
-| `data` | Las líneas coincidentes unidas por saltos de línea y codificadas en Base64, entre comillas dobles. El serializador XML escribe cada comilla como `&#34;`. |
+| `data` | El texto coincidente, codificado en Base64, entre comillas dobles. En modo multilínea, los saltos de línea internos de una entrada se codifican como el literal `{{\n}}` antes de Base64; las entradas de una sola línea no llevan marcador. El serializador XML escribe cada comilla como `&#34;`. |
 | `encoding` | Siempre `base64`. |
 
 El plugin no crea módulos numéricos ni de estado: los módulos de log son su única salida.
@@ -332,6 +403,12 @@ Filtrar por nombre de fichero y contenido con un directorio de índices propio:
 pandora_logparser --dir /opt/app/logs --name-regex 'access.*\.log' --content-regex '^50[023]' --source-type http_errors --idx-dir /var/tmp/pandora-logparser
 ```
 
+Capturar y filtrar entradas XML multilínea completas:
+
+```bash
+pandora_logparser --dir /var/log/myapp --name-regex '.+\.log' --entry-start-regex '^<event>' --entry-end-regex '^</event>$' --content-regex '(?i)<level>ERROR</level>' --source-type app_errors --idx-dir /var/tmp/pandora-logparser
+```
+
 Leer todas las opciones de un fichero de configuración:
 
 ```bash
@@ -342,13 +419,15 @@ pandora_logparser --config /etc/pandora/logparser.conf
 
 El plugin no tiene ninguna opción de verbose o depuración. La salida estándar contiene únicamente el XML generado y todos los diagnósticos van a la salida de error estándar, de modo que redirigir ambos flujos por separado mantiene los datos limpios.
 
-Se emiten avisos cuando un índice no se puede resolver o crear, cuando un índice no se puede cargar, cuando falla la limpieza de índices huérfanos y cuando se omite una línea por superar `--max-line-bytes`. Se emiten errores cuando no se puede leer un directorio o un fichero de log, cuando no se puede construir un módulo de log y cuando no se puede guardar un índice.
+Se emiten avisos cuando un índice no se puede resolver o crear, cuando un índice no se puede cargar, cuando falla la limpieza de índices huérfanos, cuando se omite una línea por superar `--max-line-bytes`, cuando se descarta una entrada por superar `--max-entry-bytes` y cuando una nueva línea de inicio de entrada cierra una entrada que seguía abierta (un único aviso resumen por fichero y ejecución). Se emiten errores cuando no se puede leer un directorio o un fichero de log, cuando no se puede construir un módulo de log y cuando no se puede guardar un índice.
 
 El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si la entrada no es válida o se produce un error de procesamiento.
 
 ### Limitaciones
 
 - Una línea más larga que `--max-line-bytes` se omite con un aviso y el fichero sigue procesándose. El valor por defecto es `1048576` bytes.
+- Una entrada más grande que `--max-entry-bytes` se descarta con un aviso y se consume hasta su línea de cierre, y el procesamiento continúa con la entrada siguiente. Por defecto `--max-entry-bytes` es igual que `--max-line-bytes` (`1048576` bytes).
+- Una entrada que no se cierra no se emite y se reintenta en la siguiente ejecución. Con solo un patrón de inicio, la última entrada de un fichero espera a una nueva línea de inicio; configure un patrón de fin cuando el log tenga un terminador fiable.
 - Un fichero que no termina en salto de línea mantiene su última línea parcial sin leer hasta que llega el terminador. Una línea que nunca se termina nunca se emite.
 - El plugin valida como máximo los 64 KiB inmediatamente anteriores a la posición guardada. Una reescritura en el sitio que deje sin cambios la identidad del fichero, el tamaño y esos bytes no se detecta.
 - Solo se decodifica UTF-8.
@@ -361,9 +440,10 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 | La primera ejecución no genera salida | Comportamiento esperado: el índice registra cada fichero en su final. | Añada una línea coincidente y ejecute el plugin de nuevo. |
 | Un módulo nunca genera datos | Otro módulo usa el mismo `--source-type` sobre el mismo fichero, o se cambió el tipo de origen y el índice volvió a empezar al final del fichero. | Asigne a cada módulo su propio `--source-type`; consulte [Índices y el tipo de origen](#indices-y-el-tipo-de-origen). |
 | Un patrón que funcionaba en otro sitio no coincide | La coincidencia distingue mayúsculas de minúsculas, o el fichero de log no está en UTF-8. | Añada `(?i)` si debe ignorar las mayúsculas; confirme la codificación del fichero. |
-| Un patrón no ASCII no coincide en Windows | El agente convirtió la línea de comandos a la página de códigos ANSI antes de que el plugin arrancara. | Coloque el valor en el fichero de configuración o use `--content-regex-base64`; consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell). |
+| Un patrón no ASCII no coincide en Windows | El agente convirtió la línea de comandos a la página de códigos ANSI antes de que el plugin arrancara. | Coloque el valor en el fichero de configuración o use `--content-regex-base64`, `--entry-start-regex-base64` o `--entry-end-regex-base64`; consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell). |
 | Un módulo cuyo patrón tiene una alternancia no se ejecuta nunca en Windows | `cmd.exe` parte el comando en la barra vertical sin proteger. | Mueva el patrón al fichero de configuración o páselo en Base64. |
 | Falta una línea en la salida | La línea supera `--max-line-bytes`, o seguía sin terminador cuando se ejecutó el plugin. | Revise el aviso de la salida de error; aumente `--max-line-bytes` si es necesario. |
+| Falta una entrada multilínea o está incompleta | La entrada no estaba cerrada cuando se ejecutó el plugin, o superó `--max-entry-bytes` y se descartó. | Revise los avisos de la salida de error; configure un patrón de fin con `entry_end_regex` si el log tiene un terminador fiable, o aumente `--max-entry-bytes`. |
 | `error: --dir is required unless the config file provides dir` | Ni la línea de comandos ni el fichero de configuración proporcionan un directorio. | Pase `--dir`, o añada `dir` al fichero de configuración. |
 | Un patrón muy largo se rechaza o se trunca en Windows | La línea de comandos de Windows tiene un límite de longitud y Base64 aumenta el tamaño del patrón. | Coloque el patrón en el fichero de configuración. |
 
@@ -378,9 +458,14 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 | `--name-regex <regex>` | No | `.*` | Expresión regular para filtrar nombres de fichero. |
 | `--content-regex <regex>` | No | `.*` | Expresión regular para filtrar líneas del log. Es incompatible con `--content-regex-base64`. |
 | `--content-regex-base64 <valor>` | No | — | Valor Base64 que decodifica a la expresión regular de contenido. Es incompatible con `--content-regex`. |
+| `--entry-start-regex <regex>` | No | — | Expresión regular que inicia una entrada multilínea. Cuando no está definida no se usa delimitador de inicio. Es incompatible con `--entry-start-regex-base64`. |
+| `--entry-start-regex-base64 <valor>` | No | — | Valor Base64 que decodifica a la expresión regular de inicio de entrada. Es incompatible con `--entry-start-regex`. |
+| `--entry-end-regex <regex>` | No | — | Expresión regular que finaliza una entrada multilínea; la línea coincidente se incluye. Cuando no está definida no se usa delimitador de fin. Es incompatible con `--entry-end-regex-base64`. |
+| `--entry-end-regex-base64 <valor>` | No | — | Valor Base64 que decodifica a la expresión regular de fin de entrada. Es incompatible con `--entry-end-regex`. |
 | `--source-type <nombre>` | No | `syslog` | Valor del campo `source` de los módulos de log generados y parte de la identidad del índice. Un valor vacío recae en `syslog`. |
 | `--idx-dir <ruta>` | No | Directorio temporal del sistema operativo | Directorio donde se almacenan los ficheros de índice. Se crea si no existe. |
 | `--max-line-bytes <n>` | No | `1048576` | Tamaño máximo aceptado de una línea de log, en bytes. Debe ser un entero positivo. |
+| `--max-entry-bytes <n>` | No | Igual que `--max-line-bytes` (`1048576`) | Tamaño máximo aceptado de una entrada multilínea, en bytes. Debe ser un entero positivo. |
 | `-h`, `--help` | No | — | Muestra la ayuda y termina con estado `0`. |
 
 ### Claves del fichero de configuración
@@ -391,11 +476,16 @@ El código de salida es `0` en una ejecución correcta o con `--help`, y `1` si 
 | `name_regex` | `.*` | Equivale a `--name-regex`. |
 | `content_regex` | `.*` | Equivale a `--content-regex`. |
 | `content_regex_base64` | — | Equivale a `--content-regex-base64`. |
+| `entry_start_regex` | — | Equivale a `--entry-start-regex`. |
+| `entry_start_regex_base64` | — | Equivale a `--entry-start-regex-base64`. |
+| `entry_end_regex` | — | Equivale a `--entry-end-regex`. |
+| `entry_end_regex_base64` | — | Equivale a `--entry-end-regex-base64`. |
 | `source_type` | `syslog` | Equivale a `--source-type`. |
 | `idx_dir` | Directorio temporal del sistema operativo | Equivale a `--idx-dir`. |
 | `max_line_bytes` | `1048576` | Equivale a `--max-line-bytes`. Debe ser un entero válido. |
+| `max_entry_bytes` | Igual que `max_line_bytes` (`1048576`) | Equivale a `--max-entry-bytes`. Debe ser un entero válido. |
 
-`content_regex` y `content_regex_base64` no pueden aparecer juntas en el mismo fichero.
+`content_regex` y `content_regex_base64` no pueden aparecer juntas en el mismo fichero. Tampoco pueden aparecer juntas `entry_start_regex` y `entry_start_regex_base64`, ni `entry_end_regex` y `entry_end_regex_base64`.
 
 ### Sintaxis de las expresiones regulares
 
@@ -418,4 +508,13 @@ Ejemplos para el filtro por contenido:
 [0-9]{3}\s               → líneas con un código de tres dígitos seguido de un espacio
 ```
 
-`--content-regex-base64` acepta los alfabetos Base64 estándar y URL-safe, con o sin relleno, y debe decodificar a UTF-8 válido; se ignoran un BOM inicial y los bytes CR/LF finales. Para pasar valores no ASCII a través del agente de Windows, consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell).
+Ejemplos para los patrones delimitadores de entrada:
+
+```
+^<event>          → líneas que inician un elemento XML <event>
+^</event>$        → líneas que lo cierran
+^\d{4}-\d{2}-\d{2} → líneas que empiezan por una fecha, como la cabecera de una traza de pila
+^\s*$             → líneas en blanco, como terminador de una traza de pila
+```
+
+`--content-regex-base64`, `--entry-start-regex-base64` y `--entry-end-regex-base64` aceptan los alfabetos Base64 estándar y URL-safe, con o sin relleno, y deben decodificar a UTF-8 válido y a un valor no vacío tras quitar un BOM inicial y los bytes CR/LF finales. Un patrón decodificado no se imprime en los mensajes de error. Para pasar valores no ASCII a través del agente de Windows, consulte [Windows: valores no ASCII y metacaracteres del shell](#windows-valores-no-ascii-y-metacaracteres-del-shell).
